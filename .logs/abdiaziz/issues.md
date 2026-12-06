@@ -22,4 +22,6 @@
 - [x] 2026-11-24 [story-1-1-project-setup](992-2026-11-24-11-56-41-story-1-1-project-setup.md) — Story 1.2: add the 3 deferred tests from _bmad-output/implementation-artifacts/deferred-work.md (løst 2026-11-28)
 - [x] 2026-11-28 [story-1-2-material-input](991-2026-11-28-15-33-44-story-1-2-material-input.md) — Run the manual browser check for Story 1.2 (scanned PDF message, tab switch keeps the upload) (løst 2026-11-28: all checks passed in Edge)
 - [ ] 2026-11-28 [story-1-2-material-input](991-2026-11-28-15-33-44-story-1-2-material-input.md) — Mark the 3 Story 1.1 entries in deferred-work.md as done by Story 1.2
-- [ ] 2026-11-28 [story-1-3-summary](990-2026-11-28-16-32-57-story-1-3-summary.md) — Story 1.3 live checks: add .env and a private PDF, run the smoke call, the checklist and the UI check, record them in PROMPTS.md
+- [x] 2026-11-28 [story-1-3-summary](990-2026-11-28-16-32-57-story-1-3-summary.md) — Story 1.3 live checks: add .env and a private PDF, run the smoke call, the checklist and the UI check, record them in PROMPTS.md (løst 2026-12-06: all run, see PROMPTS.md)
+- [ ] 2026-12-06 [story-1-3-summary](990-2026-11-28-16-32-57-story-1-3-summary.md) — Prompt v2: translate quiz options fully into the Output Language (two Norwegian options left in the smoke run); judge with Epic 2
+- [ ] 2026-12-06 [story-1-3-summary](990-2026-11-28-16-32-57-story-1-3-summary.md) — Cosmetic: the Length radio wraps "Long" onto a second row in its half-width column
