@@ -1,3 +1,4 @@
+import json
 import sys
 from pathlib import Path
 
@@ -8,12 +9,43 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 import ingest  # noqa: E402
+import llm  # noqa: E402
+from conftest import make_pack, pack_json  # noqa: E402
 from errors import StudyBuddyError  # noqa: E402
+from models import Language, Length  # noqa: E402
 
 APP = str(ROOT / "app.py")
 
 NO_INPUT = "Upload a PDF or paste some text first."
 PRIVACY = "Your material is sent to Google Gemini for processing. Nothing is saved."
+FALLBACK = "Something went wrong. Try Generate again."
+
+
+class Calls(list):
+    """The prompts _call_gemini received, plus the settings of each call in .settings."""
+
+    def __init__(self):
+        super().__init__()
+        self.settings = []
+
+
+def reply_with(monkeypatch, reply):
+    """Make _call_gemini return reply (or raise it) and record every prompt."""
+    prompts = Calls()
+
+    def fake(prompt, settings):
+        prompts.append(prompt)
+        prompts.settings.append(settings)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+    monkeypatch.setattr(llm, "_call_gemini", fake)
+    return prompts
+
+
+def summary_markdown(at):
+    return [m.value for m in at.markdown if "### " in m.value]
 
 
 def fresh_app():
@@ -28,17 +60,35 @@ def generate(at):
     buttons[0].click().run()
 
 
+def paste_and_generate(at, text="Photosynthesis turns light into sugar in plants."):
+    at.session_state["source_tab"] = "Paste text"
+    at.text_area(key="paste_text").input(text)
+    generate(at)
+
+
 def test_landing_page_renders():
     at = fresh_app()
     assert not at.exception
     assert at.title[0].value == "AI Study Buddy"
-    assert any(s.value == "Your material" for s in at.subheader)
+    assert [s.value for s in at.subheader] == ["Your material"]  # no Results yet
     assert any(c.value == PRIVACY for c in at.caption)
     assert [t.label for t in at.tabs] == ["Upload PDF", "Paste text"]
     assert [b.label for b in at.button] == ["Generate"]
     assert at.text_area(key="paste_text").label == "Your notes"
     assert len(at.error) == 0
-    assert len(at.success) == 0
+
+
+def test_options_row_has_both_radios_with_defaults():
+    at = fresh_app()
+    length = at.radio(key="length")
+    language = at.radio(key="language")
+    assert length.label == "Length"
+    assert length.options == ["Short", "Medium", "Long"]
+    assert length.value == Length.MEDIUM
+    assert list(length.proto.captions) == ["under 150 words", "150–400 words", "400–800 words"]
+    assert language.label == "Output Language"
+    assert language.options == ["English", "Norsk"]
+    assert language.value == Language.EN
 
 
 def test_blank_paste_shows_one_no_input_error():
@@ -48,7 +98,7 @@ def test_blank_paste_shows_one_no_input_error():
     generate(at)
     assert not at.exception
     assert [e.value for e in at.error] == [NO_INPUT]
-    assert len(at.success) == 0
+    assert at.session_state["study_pack"] is None
     assert at.text_area(key="paste_text").value == "   \n  "
     assert at.session_state["is_running"] is False
 
@@ -60,32 +110,146 @@ def test_pdf_tab_without_upload_shows_one_no_input_error():
     assert [e.value for e in at.error] == [NO_INPUT]
 
 
-def test_valid_paste_shows_word_count():
+# --- success, caption and word-range note ----------------------------------
+
+
+def test_valid_paste_renders_summary(monkeypatch):
+    # Two sections of 1 + 99 words each: 200 words, inside Medium.
+    prompts = reply_with(monkeypatch, pack_json(bullet_words=(99, 99)))
     at = fresh_app()
-    at.session_state["source_tab"] = "Paste text"
-    at.text_area(key="paste_text").input("Photosynthesis turns light into sugar in plants.")
-    generate(at)
+    paste_and_generate(at)
     assert not at.exception
     assert len(at.error) == 0
-    assert [s.value for s in at.success] == ["Read 7 words from your material."]
+    assert len(prompts) == 1
+    assert any(s.value == "Results" for s in at.subheader)
+    assert any(m.value == "**Photosynthesis**" for m in at.markdown)
+    [body] = summary_markdown(at)
+    assert "### Topic1" in body and "### Topic2" in body
+    assert "- word word" in body
+    assert not any('"summary"' in m.value for m in at.markdown)
+    assert any(c.value == "200 words · medium · English" for c in at.caption)
+    assert len(at.info) == 0
+    assert at.session_state["generation_id"] == 1
+    assert at.session_state["is_demo"] is False
+    assert tuple(at.session_state["generated_with"]) == (Length.MEDIUM, Language.EN)
+    assert len(at.session_state["input_fingerprint"]) == 64
 
 
-def test_failed_generate_keeps_previous_result():
+def test_model_text_is_escaped_and_kept_on_one_line(monkeypatch):
+    pack = make_pack(bullet_words=(199,))
+    pack["summary"]["sections"][0]["bullets"].append("Tickets cost $5 and\n$10 today")
+    reply_with(monkeypatch, json.dumps(pack))
     at = fresh_app()
-    at.session_state["source_tab"] = "Paste text"
-    at.text_area(key="paste_text").input("One two three")
+    paste_and_generate(at)
+    assert not at.exception
+    [body] = summary_markdown(at)
+    assert "- Tickets cost \\$5 and \\$10 today" in body.splitlines()
+
+
+def test_secrets_reach_the_gemini_call(monkeypatch):
+    calls = reply_with(monkeypatch, pack_json(bullet_words=(199,)))
+    at = AppTest.from_file(APP, default_timeout=30)
+    at.secrets["GEMINI_API_KEY"] = "secret-test-key"
+    at.secrets["GEMINI_MODEL"] = "secret-test-model"
+    at.run()
+    paste_and_generate(at)
+    assert not at.exception
+    [settings] = calls.settings
+    assert settings.api_key == "secret-test-key"
+    assert settings.model == "secret-test-model"
+
+
+def test_failure_keeps_lecture_content_out_of_console(monkeypatch, capsys):
+    pack = make_pack(options=3)
+    pack["quiz"][0]["options"] = ["SECRET-LECTURE"] * 3
+    reply_with(monkeypatch, json.dumps(pack))
+    at = fresh_app()
+    paste_and_generate(at, "SECRET-LECTURE notes")
+    assert [e.value for e in at.error] == [FALLBACK]
+    out = capsys.readouterr().out
+    assert "ValidationError" in out
+    assert "SECRET-LECTURE" not in out
+
+
+def test_input_error_prints_nothing(capsys):
+    at = fresh_app()
+    paste_and_generate(at, "   ")
+    assert [e.value for e in at.error] == [NO_INPUT]
+    assert capsys.readouterr().out == ""
+
+
+def test_summary_outside_range_shows_note(monkeypatch):
+    reply_with(monkeypatch, pack_json(bullet_words=(440,)))  # 441 words
+    at = fresh_app()
+    paste_and_generate(at)
+    assert not at.exception
+    assert len(at.error) == 0
+    assert any(c.value == "441 words · medium · English" for c in at.caption)
+    assert [i.value for i in at.info] == [
+        "This summary has 441 words. Medium aims for 150–400 words."
+    ]
+
+
+def test_short_note_uses_under(monkeypatch):
+    reply_with(monkeypatch, pack_json(bullet_words=(165,)))  # 166 words
+    at = fresh_app()
+    at.radio(key="length").set_value(Length.SHORT).run()
+    at.radio(key="language").set_value(Language.NO).run()
+    paste_and_generate(at)
+    assert not at.exception
+    assert any(c.value == "166 words · short · Norsk" for c in at.caption)
+    assert [i.value for i in at.info] == [
+        "This summary has 166 words. Short aims for under 150 words."
+    ]
+
+
+def test_caption_ignores_radio_changes_after_generate(monkeypatch):
+    reply_with(monkeypatch, pack_json(bullet_words=(199,)))
+    at = fresh_app()
+    paste_and_generate(at)
+    at.radio(key="length").set_value(Length.SHORT).run()
+    at.radio(key="language").set_value(Language.NO).run()
+    assert not at.exception
+    assert any(c.value == "200 words · medium · English" for c in at.caption)
+    assert len(at.info) == 0
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [RuntimeError("network down"), None, pack_json(options=3)],
+    ids=["raises", "empty-reply", "invalid-reply"],
+)
+def test_failed_generate_keeps_previous_result(monkeypatch, failure):
+    reply_with(monkeypatch, pack_json(bullet_words=(199,)))
+    at = fresh_app()
+    paste_and_generate(at, "One two three")
+    before = at.session_state["input_fingerprint"]
+    reply_with(monkeypatch, failure)
+    at.text_area(key="paste_text").input("Other notes")
     generate(at)
+    assert not at.exception
+    assert [e.value for e in at.error] == [FALLBACK]
+    assert at.text_area(key="paste_text").value == "Other notes"
+    assert any(c.value == "200 words · medium · English" for c in at.caption)
+    assert at.session_state["generation_id"] == 1
+    assert at.session_state["input_fingerprint"] == before
+    assert at.session_state["is_running"] is False
+
+
+def test_input_error_keeps_previous_result(monkeypatch):
+    reply_with(monkeypatch, pack_json(bullet_words=(199,)))
+    at = fresh_app()
+    paste_and_generate(at, "One two three")
     at.text_area(key="paste_text").input("")
     generate(at)
     assert not at.exception
     assert [e.value for e in at.error] == [NO_INPUT]
-    assert [s.value for s in at.success] == ["Read 3 words from your material."]
+    assert any(c.value == "200 words · medium · English" for c in at.caption)
 
 
 # --- upload path and every ERROR_UI row ------------------------------------
 
 TEST_DATA = ROOT / "test_data"
-FALLBACK = "Something went wrong. Try Generate again."
 UNREADABLE = (
     "This PDF can't be opened. It may be password-protected or damaged. "
     "Try another file, or paste the text instead."
@@ -94,24 +258,31 @@ SCANNED = (
     "This PDF has no readable text. It's probably scanned. "
     "Try a text-based version, or paste the text instead."
 )
+PASTED = "Pasted notes about the water cycle."
 
 
 def upload(at, name, data):
     at.file_uploader(key="pdf_upload").set_value((name, data, "application/pdf")).run()
 
 
-def english_word_count():
+def english_text():
     pdf = (TEST_DATA / "english_lecture.pdf").read_bytes()
-    return len(ingest.read_material("pdf", "english_lecture.pdf", pdf, None).split())
+    return ingest.read_material("pdf", "english_lecture.pdf", pdf, None)
 
 
-def test_valid_upload_shows_word_count():
+def test_valid_upload_uses_only_pdf_text_when_both_filled(monkeypatch):
+    prompts = reply_with(monkeypatch, pack_json(bullet_words=(199,)))
     at = fresh_app()
     upload(at, "english_lecture.pdf", (TEST_DATA / "english_lecture.pdf").read_bytes())
+    at.text_area(key="paste_text").input(PASTED).run()
+    at.session_state["source_tab"] = "Upload PDF"
     generate(at)
     assert not at.exception
     assert len(at.error) == 0
-    assert [s.value for s in at.success] == [f"Read {english_word_count():,} words from your material."]
+    [prompt] = prompts
+    assert english_text() in prompt
+    assert PASTED not in prompt
+    assert any(s.value == "Results" for s in at.subheader)
 
 
 @pytest.mark.parametrize(
@@ -129,17 +300,21 @@ def test_invalid_upload_shows_one_exact_error(name, data, message):
     generate(at)
     assert not at.exception
     assert [e.value for e in at.error] == [message]
-    assert len(at.success) == 0
+    assert at.session_state["study_pack"] is None
 
 
-def test_paste_tab_uses_only_pasted_text_when_both_filled():
+def test_paste_tab_uses_only_pasted_text_when_both_filled(monkeypatch):
+    prompts = reply_with(monkeypatch, pack_json(bullet_words=(199,)))
     at = fresh_app()
     upload(at, "english_lecture.pdf", (TEST_DATA / "english_lecture.pdf").read_bytes())
     at.session_state["source_tab"] = "Paste text"
-    at.text_area(key="paste_text").input("One two three")
+    at.text_area(key="paste_text").input(PASTED)
     generate(at)
     assert not at.exception
-    assert [s.value for s in at.success] == ["Read 3 words from your material."]
+    assert len(at.error) == 0
+    [prompt] = prompts
+    assert PASTED in prompt
+    assert english_text() not in prompt
 
 
 class UnmappedError(StudyBuddyError):

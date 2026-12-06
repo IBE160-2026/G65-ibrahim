@@ -23,3 +23,7 @@ class UnreadablePdf(StudyBuddyError):
 
 class NoExtractableText(StudyBuddyError):
     """The PDF has no text layer, for example because it is scanned."""
+
+
+class BadModelResponse(StudyBuddyError):
+    """Gemini returned an empty or unusable reply."""

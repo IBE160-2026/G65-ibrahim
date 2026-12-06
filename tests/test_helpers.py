@@ -1,0 +1,55 @@
+import pytest
+
+import helpers
+from models import Language, Length, Section, Source, Summary
+
+
+def test_word_count_counts_headings_and_bullets_not_title():
+    summary = Summary(
+        title="A long title that is not counted",
+        sections=[
+            Section(heading="Light reactions", bullets=["Water is split.", "ATP is made"]),
+            Section(heading="Calvin cycle", bullets=["Carbon is fixed."]),
+        ],
+    )
+    assert helpers.word_count(summary) == 2 + 3 + 3 + 2 + 3
+
+
+@pytest.mark.parametrize(
+    "count, length, expected",
+    [
+        (134, Length.MEDIUM, False),
+        (135, Length.MEDIUM, True),
+        (440, Length.MEDIUM, True),
+        (441, Length.MEDIUM, False),
+        (0, Length.SHORT, True),
+        (165, Length.SHORT, True),
+        (166, Length.SHORT, False),
+        (359, Length.LONG, False),
+        (360, Length.LONG, True),
+        (880, Length.LONG, True),
+        (881, Length.LONG, False),
+    ],
+)
+def test_within_word_range(count, length, expected):
+    assert helpers.within_word_range(count, length) is expected
+
+
+def test_range_text():
+    assert helpers.range_text(Length.SHORT) == "under 150"
+    assert helpers.range_text(Length.MEDIUM) == "150–400"
+    assert helpers.range_text(Length.LONG) == "400–800"
+
+
+def test_input_fingerprint():
+    def fp(raw="notes", length=Length.MEDIUM, demo=False):
+        return helpers.input_fingerprint(Source.TEXT, raw, length, Language.EN, demo)
+
+    assert fp() == fp()
+    assert len(fp()) == 64
+    assert fp(length=Length.SHORT) != fp()
+    assert fp(raw="other notes") != fp()
+    assert fp(raw="a", demo=True) == fp(raw="b", demo=True)
+    assert helpers.input_fingerprint(Source.PDF, b"%PDF", Length.MEDIUM, Language.EN, False) != fp(
+        raw="%PDF"
+    )

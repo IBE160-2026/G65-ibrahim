@@ -1,0 +1,12 @@
+Summarise the course material below and write a quiz about it.
+
+Output language: write the summary and the quiz (questions, options and explanations) in $language_name.
+
+Summary length: the section headings and bullets together should be $word_range words. Stay inside this range. If the material is short, write a shorter summary rather than adding filler.
+
+Quiz: write 5 multiple-choice questions, each with 4 options and one correct answer, about the most important points of the material.
+
+Course material:
+"""
+$material
+"""
