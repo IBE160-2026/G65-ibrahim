@@ -3,10 +3,20 @@
 from pathlib import Path
 from string import Template
 
+import httpx2
 from google import genai
+from google.genai import errors as genai_errors
 from google.genai import types
+from pydantic import ValidationError
 
-from errors import BadModelResponse
+from errors import (
+    BadModelResponse,
+    GeminiUnavailable,
+    InvalidApiKey,
+    MaterialRejected,
+    MissingApiKey,
+    RateLimited,
+)
 from helpers import range_text
 from models import LANGUAGE_PROMPT_NAMES, StudyPack
 
@@ -45,14 +55,67 @@ def build_prompt(text, length, language) -> str:
     )
 
 
+def _describe(exc):
+    """A short description of the exception that keeps the key and the material out."""
+    if isinstance(exc, ValidationError):
+        return exc.errors(include_input=False, include_url=False)
+    return str(exc)[:300]
+
+
+def _report(exc):
+    print(f"Gemini call failed: {type(exc).__name__}: {_describe(exc)}")
+
+
+def _has_reason(exc, reason):
+    """True if the API error's details list this reason. Any odd shape means no."""
+    details = exc.details
+    if not isinstance(details, dict):
+        return False
+    error = details.get("error")
+    if not isinstance(error, dict):
+        return False
+    items = error.get("details")
+    if not isinstance(items, list):
+        return False
+    return any(isinstance(item, dict) and item.get("reason") == reason for item in items)
+
+
+def _translate_api_error(exc):
+    """Map a google.genai APIError to the one StudyBuddyError the user sees."""
+    if exc.code == 400 and _has_reason(exc, "API_KEY_INVALID"):
+        return InvalidApiKey()
+    if exc.code == 400:
+        return MaterialRejected()
+    if exc.code == 429:
+        return RateLimited()
+    if exc.code in (401, 403):
+        return InvalidApiKey()
+    return GeminiUnavailable()
+
+
 def generate_study_pack(text, length, language, settings) -> StudyPack:
     """Ask Gemini once for the summary and quiz, and validate the reply.
 
-    An empty reply raises BadModelResponse. Invalid JSON and validation
-    errors propagate unchanged (Story 1.4 maps them).
+    Gemini API, network and reply failures become one StudyBuddyError, raised
+    from the original exception after a one-line console print. Anything else
+    propagates unchanged. No retries.
     """
+    if settings.api_key is None:
+        raise MissingApiKey()
     prompt = build_prompt(text, length, language)
-    reply = _call_gemini(prompt, settings)
+    try:
+        reply = _call_gemini(prompt, settings)
+    except genai_errors.APIError as exc:
+        _report(exc)
+        raise _translate_api_error(exc) from exc
+    except httpx2.TransportError as exc:
+        _report(exc)
+        raise GeminiUnavailable() from exc
     if reply is None or not reply.strip():
+        print("Gemini call failed: empty reply")
         raise BadModelResponse()
-    return StudyPack.model_validate_json(reply)
+    try:
+        return StudyPack.model_validate_json(reply)
+    except ValidationError as exc:
+        _report(exc)
+        raise BadModelResponse() from exc

@@ -27,3 +27,23 @@ class NoExtractableText(StudyBuddyError):
 
 class BadModelResponse(StudyBuddyError):
     """Gemini returned an empty or unusable reply."""
+
+
+class MissingApiKey(StudyBuddyError):
+    """No Gemini API key was found in secrets or the environment."""
+
+
+class InvalidApiKey(StudyBuddyError):
+    """Gemini rejected the API key."""
+
+
+class RateLimited(StudyBuddyError):
+    """Gemini's free-tier rate limit was reached (HTTP 429)."""
+
+
+class MaterialRejected(StudyBuddyError):
+    """Gemini refused the request for another reason (HTTP 400), for example too long."""
+
+
+class GeminiUnavailable(StudyBuddyError):
+    """Gemini could not be reached: a server error, a timeout or a network failure."""

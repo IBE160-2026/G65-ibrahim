@@ -6,10 +6,16 @@ import helpers
 import ingest
 import llm
 from errors import (
+    BadModelResponse,
     EmptyFile,
     EmptyInput,
+    GeminiUnavailable,
+    InvalidApiKey,
+    MaterialRejected,
+    MissingApiKey,
     NoExtractableText,
     NotPdf,
+    RateLimited,
     StudyBuddyError,
     UnreadablePdf,
 )
@@ -22,9 +28,6 @@ from models import (
     Length,
     Source,
 )
-
-# The five input errors ingest raises on purpose. Everything else is printed.
-INPUT_ERRORS = (EmptyInput, EmptyFile, NotPdf, UnreadablePdf, NoExtractableText)
 
 TAB_LABELS = ["Upload PDF", "Paste text"]
 
@@ -45,6 +48,21 @@ ERROR_UI = {
         "This PDF has no readable text. It's probably scanned. "
         "Try a text-based version, or paste the text instead.",
     ),
+    MissingApiKey: (
+        "error",
+        "No Gemini API key found. See the README section 'Get a free Gemini API key'.",
+    ),
+    InvalidApiKey: (
+        "error",
+        "Gemini didn't accept the API key. Check GEMINI_API_KEY (see the README).",
+    ),
+    RateLimited: ("warning", "Gemini's free limit was reached. Wait a minute and try again."),
+    MaterialRejected: (
+        "error",
+        "Gemini couldn't process this material. It may be too long. Try a shorter part.",
+    ),
+    GeminiUnavailable: ("error", "Couldn't reach Gemini. Check your connection and try again."),
+    BadModelResponse: ("error", "The answer from Gemini couldn't be read. Try Generate again."),
     StudyBuddyError: ("error", FALLBACK_MESSAGE),  # fallback for unmapped StudyBuddyError types
     Exception: ("error", FALLBACK_MESSAGE),  # last resort for any other exception
 }
@@ -94,7 +112,8 @@ def run_pipeline(settings):
             text = ingest.read_material(source, None, None, st.session_state.get("paste_text"))
         study_pack = llm.generate_study_pack(text, length, language, settings)
     except Exception as exc:
-        if not isinstance(exc, INPUT_ERRORS):
+        # StudyBuddyErrors are expected; llm.py already printed any Gemini failure.
+        if not isinstance(exc, StudyBuddyError):
             print(f"Generate failed: {type(exc).__name__}: {error_detail(exc)}")
         st.session_state.last_error = exc
         return

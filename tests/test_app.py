@@ -2,7 +2,9 @@ import json
 import sys
 from pathlib import Path
 
+import httpx2
 import pytest
+from google.genai import errors as genai_errors
 from streamlit.testing.v1 import AppTest
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -19,6 +21,12 @@ APP = str(ROOT / "app.py")
 NO_INPUT = "Upload a PDF or paste some text first."
 PRIVACY = "Your material is sent to Google Gemini for processing. Nothing is saved."
 FALLBACK = "Something went wrong. Try Generate again."
+MISSING_KEY = "No Gemini API key found. See the README section 'Get a free Gemini API key'."
+INVALID_KEY = "Gemini didn't accept the API key. Check GEMINI_API_KEY (see the README)."
+RATE_LIMITED = "Gemini's free limit was reached. Wait a minute and try again."
+MATERIAL_REJECTED = "Gemini couldn't process this material. It may be too long. Try a shorter part."
+UNAVAILABLE = "Couldn't reach Gemini. Check your connection and try again."
+BAD_RESPONSE = "The answer from Gemini couldn't be read. Try Generate again."
 
 
 class Calls(list):
@@ -30,7 +38,11 @@ class Calls(list):
 
 
 def reply_with(monkeypatch, reply):
-    """Make _call_gemini return reply (or raise it) and record every prompt."""
+    """Make _call_gemini return reply (or raise it) and record every prompt.
+
+    Also sets a test key, since generate_study_pack stops at MissingApiKey without one.
+    """
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
     prompts = Calls()
 
     def fake(prompt, settings):
@@ -165,7 +177,7 @@ def test_failure_keeps_lecture_content_out_of_console(monkeypatch, capsys):
     reply_with(monkeypatch, json.dumps(pack))
     at = fresh_app()
     paste_and_generate(at, "SECRET-LECTURE notes")
-    assert [e.value for e in at.error] == [FALLBACK]
+    assert [e.value for e in at.error] == [BAD_RESPONSE]
     out = capsys.readouterr().out
     assert "ValidationError" in out
     assert "SECRET-LECTURE" not in out
@@ -215,11 +227,15 @@ def test_caption_ignores_radio_changes_after_generate(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "failure",
-    [RuntimeError("network down"), None, pack_json(options=3)],
+    "failure, message",
+    [
+        (RuntimeError("network down"), FALLBACK),
+        (None, BAD_RESPONSE),
+        (pack_json(options=3), BAD_RESPONSE),
+    ],
     ids=["raises", "empty-reply", "invalid-reply"],
 )
-def test_failed_generate_keeps_previous_result(monkeypatch, failure):
+def test_failed_generate_keeps_previous_result(monkeypatch, failure, message):
     reply_with(monkeypatch, pack_json(bullet_words=(199,)))
     at = fresh_app()
     paste_and_generate(at, "One two three")
@@ -228,7 +244,7 @@ def test_failed_generate_keeps_previous_result(monkeypatch, failure):
     at.text_area(key="paste_text").input("Other notes")
     generate(at)
     assert not at.exception
-    assert [e.value for e in at.error] == [FALLBACK]
+    assert [e.value for e in at.error] == [message]
     assert at.text_area(key="paste_text").value == "Other notes"
     assert any(c.value == "200 words · medium · English" for c in at.caption)
     assert at.session_state["generation_id"] == 1
@@ -322,7 +338,7 @@ class UnmappedError(StudyBuddyError):
 
 
 @pytest.mark.parametrize("error", [UnmappedError(), RuntimeError("boom")])
-def test_unmapped_errors_show_fallback(monkeypatch, error):
+def test_unmapped_errors_show_fallback(monkeypatch, capsys, error):
     def fail(*args, **kwargs):
         raise error
 
@@ -333,4 +349,70 @@ def test_unmapped_errors_show_fallback(monkeypatch, error):
     generate(at)
     assert not at.exception
     assert [e.value for e in at.error] == [FALLBACK]
+    assert at.session_state["is_running"] is False
+    out = capsys.readouterr().out
+    if isinstance(error, StudyBuddyError):
+        assert "Generate failed" not in out
+    else:
+        assert out.count("Generate failed: RuntimeError: boom") == 1
+
+
+# --- Story 1.4: one message per Gemini failure -----------------------------
+
+BAD_KEY_JSON = {"error": {"details": [{"reason": "API_KEY_INVALID"}]}}
+
+
+@pytest.mark.parametrize(
+    "failure, style, message",
+    [
+        (genai_errors.ClientError(400, BAD_KEY_JSON), "error", INVALID_KEY),
+        (genai_errors.ClientError(429, {}), "warning", RATE_LIMITED),
+        (genai_errors.ClientError(400, {"error": {"message": "too long"}}), "error", MATERIAL_REJECTED),
+        (genai_errors.ServerError(503, {}), "error", UNAVAILABLE),
+        (httpx2.ConnectTimeout("timed out"), "error", UNAVAILABLE),
+        (None, "error", BAD_RESPONSE),
+    ],
+    ids=["invalid-key", "rate-limited", "material-rejected", "server-error", "timeout", "bad-reply"],
+)
+def test_gemini_failure_shows_its_message_and_keeps_state(monkeypatch, capsys, failure, style, message):
+    reply_with(monkeypatch, pack_json(bullet_words=(199,)))
+    at = fresh_app()
+    at.radio(key="length").set_value(Length.SHORT).run()
+    at.radio(key="language").set_value(Language.NO).run()
+    paste_and_generate(at, "One two three")
+    before = at.session_state["input_fingerprint"]
+    capsys.readouterr()
+
+    calls = reply_with(monkeypatch, failure)
+    at.text_area(key="paste_text").input("Other notes")
+    generate(at)
+
+    assert not at.exception
+    assert len(calls) == 1
+    shown = [("error", e.value) for e in at.error] + [("warning", w.value) for w in at.warning]
+    assert shown == [(style, message)]
+    assert at.text_area(key="paste_text").value == "Other notes"
+    assert at.radio(key="length").value == Length.SHORT
+    assert at.radio(key="language").value == Language.NO
+    assert any(c.value == "200 words · short · Norsk" for c in at.caption)
+    assert at.session_state["generation_id"] == 1
+    assert at.session_state["input_fingerprint"] == before
+    assert at.session_state["is_running"] is False
+    out = capsys.readouterr().out
+    assert out.count("Gemini call failed") == 1
+    assert "Generate failed" not in out
+    assert "test-key" not in out
+    assert "Other notes" not in out
+
+
+def test_missing_key_shows_message_and_sends_nothing(monkeypatch):
+    calls = reply_with(monkeypatch, pack_json(bullet_words=(199,)))
+    monkeypatch.delenv("GEMINI_API_KEY")
+    at = fresh_app()
+    paste_and_generate(at)
+    assert not at.exception
+    assert [e.value for e in at.error] == [MISSING_KEY]
+    assert len(at.warning) == 0
+    assert calls == []
+    assert at.session_state["study_pack"] is None
     assert at.session_state["is_running"] is False
