@@ -25,4 +25,4 @@
 - [x] 2026-11-28 [story-1-3-summary](990-2026-11-28-16-32-57-story-1-3-summary.md) — Story 1.3 live checks: add .env and a private PDF, run the smoke call, the checklist and the UI check, record them in PROMPTS.md (løst 2026-12-06: all run, see PROMPTS.md)
 - [ ] 2026-12-06 [story-1-3-summary](990-2026-11-28-16-32-57-story-1-3-summary.md) — Prompt v2: translate quiz options fully into the Output Language (two Norwegian options left in the smoke run); judge with Epic 2
 - [ ] 2026-12-06 [story-1-3-summary](990-2026-11-28-16-32-57-story-1-3-summary.md) — Cosmetic: the Length radio wraps "Long" onto a second row in its half-width column
-- [ ] 2026-12-06 [story-1-4-gemini-errors](989-2026-12-06-17-09-28-story-1-4-gemini-errors.md) — Run the Story 1.4 manual check in Edge: fake key shows the invalid-key message, no key shows the missing-key message
+- [x] 2026-12-06 [story-1-4-gemini-errors](989-2026-12-06-17-09-28-story-1-4-gemini-errors.md) — Run the Story 1.4 manual check in Edge: fake key shows the invalid-key message, no key shows the missing-key message (løst 2026-12-06: both passed in Edge)
