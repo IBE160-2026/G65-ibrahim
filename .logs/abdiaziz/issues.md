@@ -23,8 +23,11 @@
 - [x] 2026-11-28 [story-1-2-material-input](991-2026-11-28-15-33-44-story-1-2-material-input.md) — Run the manual browser check for Story 1.2 (scanned PDF message, tab switch keeps the upload) (løst 2026-11-28: all checks passed in Edge)
 - [ ] 2026-11-28 [story-1-2-material-input](991-2026-11-28-15-33-44-story-1-2-material-input.md) — Mark the 3 Story 1.1 entries in deferred-work.md as done by Story 1.2
 - [x] 2026-11-28 [story-1-3-summary](990-2026-11-28-16-32-57-story-1-3-summary.md) — Story 1.3 live checks: add .env and a private PDF, run the smoke call, the checklist and the UI check, record them in PROMPTS.md (løst 2026-12-06: all run, see PROMPTS.md)
-- [ ] 2026-12-06 [story-1-3-summary](990-2026-11-28-16-32-57-story-1-3-summary.md) — Prompt v2: translate quiz options fully into the Output Language (two Norwegian options left in the smoke run); judge with Epic 2
+- [x] 2026-12-06 [story-1-3-summary](990-2026-11-28-16-32-57-story-1-3-summary.md) — Prompt v2: translate quiz options fully into the Output Language (two Norwegian options left in the smoke run); judge with Epic 2 (løst 2026-12-07)
 - [ ] 2026-12-06 [story-1-3-summary](990-2026-11-28-16-32-57-story-1-3-summary.md) — Cosmetic: the Length radio wraps "Long" onto a second row in its half-width column
 - [x] 2026-12-06 [story-1-4-gemini-errors](989-2026-12-06-17-09-28-story-1-4-gemini-errors.md) — Run the Story 1.4 manual check in Edge: fake key shows the invalid-key message, no key shows the missing-key message (løst 2026-12-06: both passed in Edge)
-- [ ] 2026-12-07 [story-2-1-quiz](988-2026-12-07-14-41-57-story-2-1-quiz.md) — Prompt v2 live check (Norwegian PDF, Medium, English): both attempts got Gemini 503; rerun and record in PROMPTS.md "Live checks"
-- [ ] 2026-12-07 [story-2-1-quiz](988-2026-12-07-14-41-57-story-2-1-quiz.md) — Story 2.1 manual check in Edge: warning, score/rows, Try again without a new request, Quiz tab stays selected after checking
+- [x] 2026-12-07 [story-2-1-quiz](988-2026-12-07-14-41-57-story-2-1-quiz.md) — Prompt v2 live check (Norwegian PDF, Medium, English): both attempts got Gemini 503; rerun and record in PROMPTS.md "Live checks" (løst 2026-12-07)
+- [x] 2026-12-07 [story-2-1-quiz](988-2026-12-07-14-41-57-story-2-1-quiz.md) — Story 2.1 manual check in Edge: warning, score/rows, Try again without a new request, Quiz tab stays selected after checking (løst 2026-12-07)
+- [ ] 2026-12-07 [story-2-1-quiz](988-2026-12-07-14-41-57-story-2-1-quiz.md) — Stale widgets clicked while Generate runs can rerun the pipeline (applies to every widget since Story 1.2)
+- [ ] 2026-12-07 [story-2-1-quiz](988-2026-12-07-14-41-57-story-2-1-quiz.md) — Prompt v2 has no exceptions for proper nouns, code or formulas; revisit if a run shows forced translations
+- [ ] 2026-12-07 [story-2-1-quiz](988-2026-12-07-14-41-57-story-2-1-quiz.md) — Live-check prompt v2 on more language pairs (e.g. English material → Norsk)
