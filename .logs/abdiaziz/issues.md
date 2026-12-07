@@ -34,3 +34,6 @@
 - [ ] 2026-12-07 [story-2-2-stale-note](987-2026-12-07-15-33-35-story-2-2-stale-note.md) — DESIGN.md lists stale results as st.warning; epic AC/EXPERIENCE.md (and the app) use st.info — align DESIGN.md
 - [x] 2026-12-07 [story-3-1-demo-mode](986-2026-12-07-16-04-41-story-3-1-demo-mode.md) — Story 3.1 manual check in Edge (missing-key text, demo banner on both tabs, quiz, stale note on toggle only, no Gemini call in log) (løst 2026-12-07)
 - [ ] 2026-12-07 [story-3-1-demo-mode](986-2026-12-07-16-04-41-story-3-1-demo-mode.md) — README must describe Demo mode and MOCK_MODE (Story 3.3)
+- [ ] 2026-12-07 [story-3-2-streamlit-cloud](985-2026-12-07-16-26-57-story-3-2-streamlit-cloud.md) — Deploy on Streamlit Community Cloud (Python 3.13, GEMINI_API_KEY in Secrets, no MOCK_MODE, subdomain g65-ai-study-buddy) and confirm Python 3.13 in the build log
+- [ ] 2026-12-07 [story-3-2-streamlit-cloud](985-2026-12-07-16-26-57-story-3-2-streamlit-cloud.md) — Post-deploy Edge checks on the public URL (live generate, Demo, scanned PDF, cold start) and record the URL in the Story 3.2 spec
+- [ ] 2026-12-07 [story-3-2-streamlit-cloud](985-2026-12-07-16-26-57-story-3-2-streamlit-cloud.md) — README must include the deployed URL (Story 3.3)
