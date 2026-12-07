@@ -95,21 +95,39 @@ def error_detail(exc):
     return str(exc)[:300]
 
 
+STALE_NOTE = "Settings changed. Press Generate to update."
+
+
+def current_inputs():
+    """The active tab's source and raw widget value plus the settings.
+
+    Generate and the stale-results check both read the inputs here, so they
+    hash exactly the same values.
+    """
+    source = SOURCE_BY_TAB_LABEL[st.session_state.get("source_tab", TAB_LABELS[0])]
+    if source == Source.PDF:
+        upload = st.session_state.get("pdf_upload")
+        raw = upload.getvalue() if upload is not None else b""
+    else:
+        raw = st.session_state.get("paste_text") or ""
+    return source, raw, st.session_state.length, st.session_state.language
+
+
+def current_fingerprint():
+    source, raw, length, language = current_inputs()
+    return helpers.input_fingerprint(source, raw, length, language, demo=False)
+
+
 def run_pipeline(settings):
     """Read the active tab only, then ask Gemini. Writes the result keys or last_error."""
     try:
-        source = SOURCE_BY_TAB_LABEL[st.session_state.get("source_tab", TAB_LABELS[0])]
-        length = st.session_state.length
-        language = st.session_state.language
+        source, raw, length, language = current_inputs()
         upload = st.session_state.get("pdf_upload")
         if source == Source.PDF and upload is not None:
-            raw = upload.getvalue()
             text = ingest.read_material(source, upload.name, raw, None)
         elif source == Source.PDF:
-            raw = b""
             text = ingest.read_material(source, None, None, None)
         else:
-            raw = st.session_state.get("paste_text") or ""
             text = ingest.read_material(source, None, None, st.session_state.get("paste_text"))
         study_pack = llm.generate_study_pack(text, length, language, settings)
     except Exception as exc:
@@ -304,4 +322,7 @@ with error_area:
 st.divider()
 
 if st.session_state.study_pack is not None:
+    # Old results stay visible; nothing regenerates until the user presses Generate.
+    if current_fingerprint() != st.session_state.input_fingerprint:
+        st.info(STALE_NOTE)
     show_results(st.session_state.study_pack, st.session_state.generated_with)

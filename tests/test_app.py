@@ -27,6 +27,7 @@ RATE_LIMITED = "Gemini's free limit was reached. Wait a minute and try again."
 MATERIAL_REJECTED = "Gemini couldn't process this material. It may be too long. Try a shorter part."
 UNAVAILABLE = "Couldn't reach Gemini. Check your connection and try again."
 BAD_RESPONSE = "The answer from Gemini couldn't be read. Try Generate again."
+STALE = "Settings changed. Press Generate to update."
 
 
 class Calls(list):
@@ -223,7 +224,7 @@ def test_caption_ignores_radio_changes_after_generate(monkeypatch):
     at.radio(key="language").set_value(Language.NO).run()
     assert not at.exception
     assert any(c.value == "200 words · medium · English" for c in at.caption)
-    assert len(at.info) == 0
+    assert [i.value for i in at.info] == [STALE]
 
 
 @pytest.mark.parametrize(
@@ -626,3 +627,116 @@ def test_generate_again_resets_the_quiz(monkeypatch):
     assert all(at.radio(key=k).value is None for k in keys)
     assert score_lines(at) == []
     assert len(at.success) == 0
+
+
+# --- Story 2.2: stale-results note ---
+
+
+def stale_notes(at):
+    return [i.value for i in at.info if i.value == STALE]
+
+
+def generated_paste(monkeypatch, text="One two three"):
+    calls = reply_with(monkeypatch, pack_json(bullet_words=(199,)))
+    at = fresh_app()
+    paste_and_generate(at, text)
+    assert stale_notes(at) == []
+    return at, calls
+
+
+@pytest.mark.parametrize(
+    "change, undo",
+    [
+        (
+            lambda at: at.radio(key="length").set_value(Length.SHORT).run(),
+            lambda at: at.radio(key="length").set_value(Length.MEDIUM).run(),
+        ),
+        (
+            lambda at: at.radio(key="language").set_value(Language.NO).run(),
+            lambda at: at.radio(key="language").set_value(Language.EN).run(),
+        ),
+        (
+            lambda at: at.text_area(key="paste_text").input("Other notes").run(),
+            lambda at: at.text_area(key="paste_text").input("One two three").run(),
+        ),
+        (
+            lambda at: at.session_state.__setitem__("source_tab", "Upload PDF") or at.run(),
+            lambda at: at.session_state.__setitem__("source_tab", "Paste text") or at.run(),
+        ),
+    ],
+    ids=["length", "language", "text", "tab"],
+)
+def test_change_shows_stale_note_and_changing_back_clears_it(monkeypatch, change, undo):
+    at, calls = generated_paste(monkeypatch)
+    change(at)
+    assert not at.exception
+    assert stale_notes(at) == [STALE]
+    assert any(c.value == "200 words · medium · English" for c in at.caption)
+    assert any(s.value == "Results" for s in at.subheader)
+    undo(at)
+    assert not at.exception
+    assert stale_notes(at) == []
+    assert len(calls) == 1
+    assert at.session_state["generation_id"] == 1
+
+
+def test_generate_while_stale_replaces_results_and_clears_note(monkeypatch):
+    at, calls = generated_paste(monkeypatch)
+    at.radio(key="length").set_value(Length.SHORT).run()
+    at.session_state[quiz_keys(at)[0]] = 2
+    assert stale_notes(at) == [STALE]
+    generate(at)
+    assert not at.exception
+    assert len(calls) == 2
+    assert stale_notes(at) == []
+    assert at.session_state["generation_id"] == 2
+    assert tuple(at.session_state["generated_with"]) == (Length.SHORT, Language.EN)
+    assert any(c.value == "200 words · short · English" for c in at.caption)
+    assert at.session_state["quiz_answers"] is None
+    assert all(at.radio(key=k).value is None for k in quiz_keys(at))
+
+
+def test_failed_generate_after_change_keeps_stale_note(monkeypatch):
+    at, _ = generated_paste(monkeypatch)
+    reply_with(monkeypatch, RuntimeError("network down"))
+    at.text_area(key="paste_text").input("Other notes")
+    generate(at)
+    assert not at.exception
+    assert [e.value for e in at.error] == [FALLBACK]
+    assert stale_notes(at) == [STALE]
+
+
+def test_pdf_upload_change_shows_stale_note(monkeypatch):
+    calls = reply_with(monkeypatch, pack_json(bullet_words=(199,)))
+    at = fresh_app()
+    upload(at, "english_lecture.pdf", (TEST_DATA / "english_lecture.pdf").read_bytes())
+    at.session_state["source_tab"] = "Upload PDF"
+    generate(at)
+    assert not at.exception
+    assert stale_notes(at) == []
+    upload(at, "norwegian_lecture.pdf", (TEST_DATA / "norwegian_lecture.pdf").read_bytes())
+    assert stale_notes(at) == [STALE]
+    assert any(c.value == "200 words · medium · English" for c in at.caption)
+    upload(at, "english_lecture.pdf", (TEST_DATA / "english_lecture.pdf").read_bytes())
+    assert stale_notes(at) == []
+    assert len(calls) == 1
+
+
+def test_quiz_interaction_keeps_stale_note(monkeypatch):
+    at, calls = generated_paste(monkeypatch)
+    at.radio(key="length").set_value(Length.LONG).run()
+    answer(at, [0, 0, 0, 0, 0])
+    assert stale_notes(at) == [STALE]
+    assert score_lines(at) != []
+    press(at, "Try again")
+    assert stale_notes(at) == [STALE]
+    assert len(calls) == 1
+
+
+def test_failed_generate_without_change_shows_no_note(monkeypatch):
+    at, _ = generated_paste(monkeypatch)
+    reply_with(monkeypatch, RuntimeError("network down"))
+    generate(at)
+    assert not at.exception
+    assert [e.value for e in at.error] == [FALLBACK]
+    assert stale_notes(at) == []
