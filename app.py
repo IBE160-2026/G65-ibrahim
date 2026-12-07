@@ -5,6 +5,7 @@ import config
 import helpers
 import ingest
 import llm
+import quiz
 from errors import (
     BadModelResponse,
     EmptyFile,
@@ -119,6 +120,9 @@ def run_pipeline(settings):
         return
 
     st.session_state.study_pack = study_pack
+    st.session_state.quiz_answers = None
+    st.session_state.quiz_checked = False
+    st.session_state.quiz_round = 0
     st.session_state.is_demo = False
     st.session_state.generated_with = GeneratedWith(length, language)
     st.session_state.input_fingerprint = helpers.input_fingerprint(
@@ -132,10 +136,9 @@ def md_text(text):
     return " ".join(text.split()).replace("$", "\\$")
 
 
-def show_results(study_pack, generated_with):
+def show_summary(study_pack, generated_with):
     """The summary as headings and bullets, its caption and the word-range note."""
     summary = study_pack.summary
-    st.subheader("Results")
     st.markdown(f"**{md_text(summary.title)}**")
     lines = []
     for section in summary.sections:
@@ -154,12 +157,89 @@ def show_results(study_pack, generated_with):
         )
 
 
+def quiz_radio_key(i):
+    gid = st.session_state.generation_id
+    return f"q_{gid}_{st.session_state.quiz_round}_{i}"
+
+
+def check_answers():
+    """Check answers: store the radio values; mark checked only when all are answered."""
+    n = len(st.session_state.study_pack.quiz)
+    keys = [quiz_radio_key(i) for i in range(n)]
+    answers = [st.session_state.get(key) for key in keys]
+    st.session_state.quiz_answers = answers
+    st.session_state.quiz_checked = not quiz.missing(answers)
+    if st.session_state.quiz_checked:
+        # Streamlit drops the submitted value of a widget that is drawn disabled in the
+        # same run, so set the choices again for the disabled radios to show them.
+        for key, value in zip(keys, answers):
+            st.session_state[key] = value
+
+
+def try_again():
+    """Try again: the same questions with fresh, unanswered radios."""
+    st.session_state.quiz_answers = None
+    st.session_state.quiz_checked = False
+    st.session_state.quiz_round += 1
+
+
+def show_quiz(study_pack):
+    """One form with a radio per question; after checking, the score and a row per question."""
+    checked = st.session_state.quiz_checked
+    answers = st.session_state.quiz_answers
+    results = quiz.check(study_pack, answers) if checked else None
+    if checked:
+        st.info(f"You got {quiz.score(results)} of {len(results)} right")
+
+    gid = st.session_state.generation_id
+    with st.form(f"quiz_{gid}_{st.session_state.quiz_round}"):
+        for i, question in enumerate(study_pack.quiz):
+            options = question.options
+            st.radio(
+                f"{i + 1}. {md_text(question.question)}",
+                list(range(len(options))),
+                index=None,
+                format_func=lambda j, options=options: md_text(options[j]),
+                key=quiz_radio_key(i),
+                disabled=checked,
+            )
+            if checked:
+                if results[i]:
+                    st.success("✅ Correct")
+                else:
+                    correct = md_text(options[question.correct_index])
+                    st.error(f"❌ Incorrect — correct answer: {correct}")
+                st.caption(md_text(question.explanation))
+        st.form_submit_button("Check answers", on_click=check_answers, disabled=checked)
+
+    if not checked and answers is not None:
+        numbers = ", ".join(str(n) for n in quiz.missing(answers))
+        st.warning(f"Answer all questions first. Missing: {numbers}.")
+    if checked:
+        st.button("Try again", on_click=try_again)
+
+
+def show_results(study_pack, generated_with):
+    """The Results heading and the Summary and Quiz tabs."""
+    st.subheader("Results")
+    summary_tab, quiz_tab = st.tabs(
+        ["Summary", "Quiz"], key=f"results_{st.session_state.generation_id}"
+    )
+    with summary_tab:
+        show_summary(study_pack, generated_with)
+    with quiz_tab:
+        show_quiz(study_pack)
+
+
 st.set_page_config(page_title="AI Study Buddy", layout="centered")
 
 st.session_state.setdefault("is_running", False)
 st.session_state.setdefault("last_error", None)
 st.session_state.setdefault("study_pack", None)
 st.session_state.setdefault("generation_id", 0)
+st.session_state.setdefault("quiz_answers", None)
+st.session_state.setdefault("quiz_checked", False)
+st.session_state.setdefault("quiz_round", 0)
 
 # Settings: st.secrets raises when no secrets.toml exists, so fall back to {} (.env is used then).
 try:

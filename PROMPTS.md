@@ -28,6 +28,24 @@ The JSON shape of the reply is never written into the prompt. It is passed to Ge
   from content. The word range counts headings and bullets because that is what
   `helpers.word_count` counts.
 
+## Version 2 (2026-12-07)
+
+**Files:** `prompts/user.txt`
+
+**What changed:** one sentence after the output-language line: "Translate every quiz option into
+$language_name as well, including technical terms and short one-word options. Never copy an
+option in the material's language when it differs from $language_name." Nothing else changed.
+
+**Why:** in the Story 1.3 smoke run (Norwegian PDF, English output, see note 1 under Live checks)
+one quiz question kept two options in Norwegian ("Grus", "Leire"). Short technical terms are the
+options the model most often copies from the source, and Story 2.1 now shows the quiz to the user,
+so every option has to follow the Output Language. `tests/test_llm.py` asserts that the sentence
+reaches the prompt.
+
+**Live check:** passed on 2026-12-07. The first two attempts got `503 UNAVAILABLE` ("high demand").
+The third run of `test_data/norwegian_lecture.pdf` (Medium, English) returned all 20 quiz options
+in English, technical terms included (see note 4 under Live checks).
+
 ## Summary quality checklist
 
 Answer each item yes or no for one generated summary and quiz.
@@ -49,6 +67,7 @@ Real Gemini calls, run by hand. Private lecture content is never quoted here.
 | 2026-12-06 | gemini-3.5-flash-lite | `test_data/norwegian_lecture.pdf` (smoke) | Medium | English | 207 | yes | 6 of 7: item 5 partly fails (see note 1) |
 | 2026-12-06 | gemini-3.5-flash-lite | private lecture PDF (27 pages, about 5,200 words, English) | Medium | English | 321 | yes | 7 of 7 |
 | 2026-12-06 | gemini-3.5-flash-lite | `test_data/norwegian_lecture.pdf` via the app in Edge | Medium | English | 232 | yes | not judged (UI check) |
+| 2026-12-07 | gemini-3.5-flash-lite | `test_data/norwegian_lecture.pdf` (prompt v2) | Medium | English | 202 | yes | item 5 yes: all 20 options in English (note 4) |
 
 Notes:
 
@@ -61,3 +80,4 @@ Notes:
    - All the specific claims checked against the source text were found there.
    - The content is not quoted here on purpose.
 3. App check: spinner shown, Generate disabled during the request, caption "232 words · medium · English", no raw JSON, and the caption unchanged after moving the radios.
+4. Prompt v2 check: 3 sections and 5 questions. Every option was in English (for example "Evaporation | Condensation | Transpiration | Infiltration"), with no Norwegian term copied from the source. One run is not proof, but the failure seen in the Story 1.3 smoke run did not come back.

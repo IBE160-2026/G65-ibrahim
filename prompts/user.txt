@@ -1,6 +1,7 @@
 Summarise the course material below and write a quiz about it.
 
 Output language: write the summary and the quiz (questions, options and explanations) in $language_name.
+Translate every quiz option into $language_name as well, including technical terms and short one-word options. Never copy an option in the material's language when it differs from $language_name.
 
 Summary length: the section headings and bullets together should be $word_range words. Stay inside this range. If the material is short, write a shorter summary rather than adding filler.
 

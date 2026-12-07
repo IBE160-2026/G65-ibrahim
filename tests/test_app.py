@@ -416,3 +416,213 @@ def test_missing_key_shows_message_and_sends_nothing(monkeypatch):
     assert calls == []
     assert at.session_state["study_pack"] is None
     assert at.session_state["is_running"] is False
+
+
+# --- Story 2.1: answer the quiz and see which answers were right -----------
+
+# st.success/st.error show a leading emoji as the alert icon, so (icon, text) is what the user sees.
+CORRECT = ("✅", "Correct")
+
+
+def varied_pack():
+    """make_pack, but each question has its own options, correct_index (i % 4) and explanation."""
+    pack = make_pack(bullet_words=(199,))
+    for i, question in enumerate(pack["quiz"]):
+        question["options"] = [f"Q{i} option {j}" for j in range(4)]
+        question["correct_index"] = i % 4
+        question["explanation"] = f"Explanation {i}."
+    return pack
+
+
+def incorrect(text):
+    return ("❌", f"Incorrect — correct answer: {text}")
+
+
+def quiz_keys(at):
+    gid = at.session_state["generation_id"]
+    rnd = at.session_state["quiz_round"]
+    n = len(at.session_state["study_pack"].quiz)
+    return [f"q_{gid}_{rnd}_{i}" for i in range(n)]
+
+
+def correct_answers(at):
+    return [q.correct_index for q in at.session_state["study_pack"].quiz]
+
+
+def answer(at, values):
+    """Set each quiz radio (None leaves it as it is), then press Check answers."""
+    for key, value in zip(quiz_keys(at), values):
+        if value is not None:
+            at.radio(key=key).set_value(value)
+    press(at, "Check answers")
+
+
+def press(at, label):
+    [button] = [b for b in at.button if b.label == label]
+    button.click().run()
+
+
+def rows(alerts):
+    return [(a.icon, a.value) for a in alerts]
+
+
+def score_lines(at):
+    return [i.value for i in at.info if i.value.startswith("You got")]
+
+
+def explanation_captions(at):
+    return [c.value for c in at.caption if c.value.startswith("Explanation")]
+
+
+def generated_quiz(monkeypatch, pack=None):
+    calls = reply_with(monkeypatch, json.dumps(pack or varied_pack()))
+    at = fresh_app()
+    paste_and_generate(at)
+    assert not at.exception
+    return at, calls
+
+
+def test_results_show_summary_and_quiz_tabs(monkeypatch):
+    at, calls = generated_quiz(monkeypatch)
+    assert [t.label for t in at.tabs] == ["Upload PDF", "Paste text", "Summary", "Quiz"]
+    radios = [at.radio(key=key) for key in quiz_keys(at)]
+    assert len(radios) == 5
+    assert [r.label for r in radios] == [f"{i + 1}. Question {i}?" for i in range(5)]
+    assert all(r.value is None for r in radios)
+    assert [r.options for r in radios] == [[f"Q{i} option {j}" for j in range(4)] for i in range(5)]
+    [check] = [b for b in at.button if b.label == "Check answers"]
+    assert check.proto.type != "primary"
+    assert score_lines(at) == []
+    assert len(at.success) == 0
+    assert explanation_captions(at) == []
+    assert at.session_state["quiz_answers"] is None
+    assert at.session_state["quiz_checked"] is False
+    assert at.session_state["quiz_round"] == 0
+    assert len(calls) == 1
+
+
+def test_missing_answers_warns_and_keeps_choices(monkeypatch):
+    at, calls = generated_quiz(monkeypatch)
+    answer(at, [1, None, 2, None, 3])
+    assert not at.exception
+    assert [w.value for w in at.warning] == ["Answer all questions first. Missing: 2, 4."]
+    assert [at.radio(key=k).value for k in quiz_keys(at)] == [1, None, 2, None, 3]
+    assert score_lines(at) == []
+    assert len(at.success) == 0 and len(at.error) == 0
+    assert at.session_state["quiz_checked"] is False
+    assert len(calls) == 1
+    assert at.session_state["generation_id"] == 1
+
+
+def test_answering_the_rest_clears_the_warning(monkeypatch):
+    at, calls = generated_quiz(monkeypatch)
+    right = correct_answers(at)
+    answer(at, [right[0], None, right[2], None, right[4]])
+    assert [w.value for w in at.warning] == ["Answer all questions first. Missing: 2, 4."]
+    answer(at, [None, right[1], None, right[3], None])
+    assert not at.exception
+    assert len(at.warning) == 0
+    assert score_lines(at) == ["You got 5 of 5 right"]
+    assert at.session_state["quiz_checked"] is True
+    assert at.session_state["quiz_answers"] == right
+    assert len(calls) == 1
+
+
+def test_all_correct_shows_score_rows_and_explanations(monkeypatch):
+    at, calls = generated_quiz(monkeypatch)
+    pack_before = at.session_state["study_pack"]
+    right = correct_answers(at)
+    answer(at, right)
+    assert not at.exception
+    assert score_lines(at) == ["You got 5 of 5 right"]
+    assert rows(at.success) == [CORRECT] * 5
+    assert len(at.error) == 0
+    assert explanation_captions(at) == [f"Explanation {i}." for i in range(5)]
+    radios = [at.radio(key=k) for k in quiz_keys(at)]
+    assert [r.value for r in radios] == right
+    assert all(r.disabled for r in radios)
+    [check] = [b for b in at.button if b.label == "Check answers"]
+    assert check.disabled
+    [again] = [b for b in at.button if b.label == "Try again"]
+    assert again.proto.type != "primary"
+    assert at.session_state["study_pack"] == pack_before
+    assert len(calls) == 1
+    assert at.session_state["generation_id"] == 1
+
+
+def test_mix_names_each_questions_own_answer_and_explanation(monkeypatch):
+    at, calls = generated_quiz(monkeypatch)
+    # Correct indexes are [0, 1, 2, 3, 0]; questions 2 and 4 are answered wrong.
+    choices = [0, 3, 2, 1, 0]
+    answer(at, choices)
+    assert not at.exception
+    assert score_lines(at) == ["You got 3 of 5 right"]
+    assert rows(at.success) == [CORRECT] * 3
+    assert rows(at.error) == [incorrect("Q1 option 1"), incorrect("Q3 option 3")]
+    assert explanation_captions(at) == [f"Explanation {i}." for i in range(5)]
+    radios = [at.radio(key=k) for k in quiz_keys(at)]
+    assert [r.value for r in radios] == choices
+    assert all(r.disabled for r in radios)
+    assert at.session_state["quiz_answers"] == choices
+    assert len(calls) == 1
+
+
+def test_quiz_text_is_escaped_and_kept_on_one_line(monkeypatch):
+    pack = varied_pack()
+    question = pack["quiz"][0]
+    question["question"] = "What does it cost at $5 and\n$10?"
+    question["options"][1] = "Exactly $5 and\n$10 today"
+    question["explanation"] = "Explanation: $5 and\n$10 are listed."
+    question["correct_index"] = 1
+    at, calls = generated_quiz(monkeypatch, pack)
+    right = correct_answers(at)
+    assert "\n" in at.session_state["study_pack"].quiz[0].question
+    answer(at, [0] + right[1:])
+    assert not at.exception
+    radio = at.radio(key=quiz_keys(at)[0])
+    assert radio.label == "1. What does it cost at \\$5 and \\$10?"
+    assert radio.options[1] == "Exactly \\$5 and \\$10 today"
+    assert rows(at.error) == [incorrect("Exactly \\$5 and \\$10 today")]
+    assert "Explanation: \\$5 and \\$10 are listed." in [c.value for c in at.caption]
+    assert len(calls) == 1
+
+
+def test_try_again_gives_fresh_radios_for_the_same_quiz(monkeypatch):
+    at, calls = generated_quiz(monkeypatch)
+    pack_before = at.session_state["study_pack"]
+    answer(at, [0, 3, 2, 1, 0])
+    press(at, "Try again")
+    assert not at.exception
+    assert at.session_state["quiz_round"] == 1
+    assert at.session_state["quiz_answers"] is None
+    assert at.session_state["quiz_checked"] is False
+    radios = [at.radio(key=k) for k in quiz_keys(at)]
+    assert all(r.value is None and not r.disabled for r in radios)
+    assert [r.label for r in radios] == [f"{i + 1}. Question {i}?" for i in range(5)]
+    assert score_lines(at) == []
+    assert len(at.success) == 0 and len(at.error) == 0
+    assert explanation_captions(at) == []
+    assert not any(b.label == "Try again" for b in at.button)
+    assert at.session_state["study_pack"] == pack_before
+    assert at.session_state["generation_id"] == 1
+    assert len(calls) == 1
+
+
+def test_generate_again_resets_the_quiz(monkeypatch):
+    at, calls = generated_quiz(monkeypatch)
+    answer(at, correct_answers(at))
+    press(at, "Try again")
+    answer(at, [3, 3, 3, 3, 3])
+    assert at.session_state["quiz_round"] == 1
+    generate(at)
+    assert not at.exception
+    assert len(calls) == 2
+    assert at.session_state["generation_id"] == 2
+    assert at.session_state["quiz_round"] == 0
+    assert at.session_state["quiz_answers"] is None
+    assert at.session_state["quiz_checked"] is False
+    keys = quiz_keys(at)
+    assert keys[0] == "q_2_0_0"
+    assert all(at.radio(key=k).value is None for k in keys)
+    assert score_lines(at) == []
+    assert len(at.success) == 0

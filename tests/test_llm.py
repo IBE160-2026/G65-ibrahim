@@ -84,6 +84,11 @@ def test_prompt_has_range_language_and_material(monkeypatch):
     assert "under 150" in prompt
     assert "Norwegian Bokmål" in prompt
     assert "Fotosyntese gjør lys om til sukker." in prompt
+    assert "Translate every quiz option into Norwegian Bokmål as well" in prompt
+    assert (
+        "Never copy an option in the material's language when it differs from Norwegian Bokmål."
+        in prompt
+    )
     assert "correct_index" not in prompt
     assert "$" not in prompt
 
