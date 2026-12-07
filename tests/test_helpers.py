@@ -67,3 +67,16 @@ def test_fingerprint_changes_with_each_input():
     assert fp(language=Language.NO) != base
     assert fp(source=Source.PDF, raw=b"%PDF-1") == fp(source=Source.PDF, raw=b"%PDF-1")
     assert fp(source=Source.PDF, raw=b"%PDF-1") != fp(source=Source.PDF, raw=b"%PDF-2")
+
+
+def test_fingerprint_demo_flag():
+    def fp(source=Source.TEXT, raw="notes", length=Length.MEDIUM, language=Language.EN, demo=True):
+        return helpers.input_fingerprint(source, raw, length, language, demo)
+
+    assert fp(demo=True) != fp(demo=False)
+    base = fp()
+    assert fp(source=Source.PDF, raw=b"%PDF-1") == base
+    assert fp(raw="other notes") == base
+    assert fp(raw="") == base
+    assert fp(length=Length.LONG) == base
+    assert fp(language=Language.NO) == base

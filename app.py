@@ -2,6 +2,7 @@ import streamlit as st
 from pydantic import ValidationError
 
 import config
+import demo
 import helpers
 import ingest
 import llm
@@ -51,7 +52,8 @@ ERROR_UI = {
     ),
     MissingApiKey: (
         "error",
-        "No Gemini API key found. See the README section 'Get a free Gemini API key'.",
+        "No Gemini API key found. See the README section 'Get a free Gemini API key', "
+        "or turn on Demo mode to see example output.",
     ),
     InvalidApiKey: (
         "error",
@@ -96,6 +98,7 @@ def error_detail(exc):
 
 
 STALE_NOTE = "Settings changed. Press Generate to update."
+DEMO_BANNER = "Demo mode — example output, not generated from your material."
 
 
 def current_inputs():
@@ -115,23 +118,39 @@ def current_inputs():
 
 def current_fingerprint():
     source, raw, length, language = current_inputs()
-    return helpers.input_fingerprint(source, raw, length, language, demo=False)
+    return helpers.input_fingerprint(
+        source, raw, length, language, demo=st.session_state.demo_mode
+    )
+
+
+def generate_live(source, raw, length, language, settings):
+    """Read the active tab's material and ask Gemini for the StudyPack."""
+    upload = st.session_state.get("pdf_upload")
+    if source == Source.PDF and upload is not None:
+        text = ingest.read_material(source, upload.name, raw, None)
+    elif source == Source.PDF:
+        text = ingest.read_material(source, None, None, None)
+    else:
+        text = ingest.read_material(source, None, None, st.session_state.get("paste_text"))
+    return llm.generate_study_pack(text, length, language, settings)
 
 
 def run_pipeline(settings):
-    """Read the active tab only, then ask Gemini. Writes the result keys or last_error."""
+    """Load the demo example, or read the active tab and ask Gemini.
+
+    Writes the result keys or last_error.
+
+    In Demo mode only the saved example is loaded: no ingest, no key check, no Gemini call.
+    """
+    is_demo = st.session_state.demo_mode
     try:
         source, raw, length, language = current_inputs()
-        upload = st.session_state.get("pdf_upload")
-        if source == Source.PDF and upload is not None:
-            text = ingest.read_material(source, upload.name, raw, None)
-        elif source == Source.PDF:
-            text = ingest.read_material(source, None, None, None)
+        if is_demo:
+            study_pack = demo.load_study_pack()
         else:
-            text = ingest.read_material(source, None, None, st.session_state.get("paste_text"))
-        study_pack = llm.generate_study_pack(text, length, language, settings)
+            study_pack = generate_live(source, raw, length, language, settings)
     except Exception as exc:
-        # StudyBuddyErrors are expected; llm.py already printed any Gemini failure.
+        # StudyBuddyErrors are expected; llm.py/demo.py already printed the cause.
         if not isinstance(exc, StudyBuddyError):
             print(f"Generate failed: {type(exc).__name__}: {error_detail(exc)}")
         st.session_state.last_error = exc
@@ -141,10 +160,13 @@ def run_pipeline(settings):
     st.session_state.quiz_answers = None
     st.session_state.quiz_checked = False
     st.session_state.quiz_round = 0
-    st.session_state.is_demo = False
-    st.session_state.generated_with = GeneratedWith(length, language)
+    st.session_state.is_demo = is_demo
+    if is_demo:
+        st.session_state.generated_with = GeneratedWith(demo.DEMO_LENGTH, demo.DEMO_LANGUAGE)
+    else:
+        st.session_state.generated_with = GeneratedWith(length, language)
     st.session_state.input_fingerprint = helpers.input_fingerprint(
-        source, raw, length, language, demo=False
+        source, raw, length, language, demo=is_demo
     )
     st.session_state.generation_id += 1
 
@@ -298,6 +320,11 @@ with language_col:
         key="language",
     )
 
+# Seeded once before drawing (no value=), so Streamlit gives no default-value warning.
+if "demo_mode" not in st.session_state:
+    st.session_state.demo_mode = settings.mock_mode
+st.toggle("Demo mode (example output, no API key needed)", key="demo_mode")
+
 # Error area: directly above Generate. Filled after the button is drawn,
 # so the button is drawn disabled while the pipeline runs.
 error_area = st.container()
@@ -322,6 +349,8 @@ with error_area:
 st.divider()
 
 if st.session_state.study_pack is not None:
+    if st.session_state.is_demo:
+        st.warning(DEMO_BANNER)
     # Old results stay visible; nothing regenerates until the user presses Generate.
     if current_fingerprint() != st.session_state.input_fingerprint:
         st.info(STALE_NOTE)

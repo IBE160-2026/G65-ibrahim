@@ -23,6 +23,7 @@ def _no_live_call(prompt, settings):
 def no_live_gemini(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    monkeypatch.delenv("MOCK_MODE", raising=False)  # a .env MOCK_MODE must not switch tests to demo
     monkeypatch.setattr(llm, "_call_gemini", _no_live_call)
 
 

@@ -1,0 +1,89 @@
+{
+  "summary": {
+    "title": "The Water Cycle: An Overview",
+    "sections": [
+      {
+        "heading": "The Water Cycle Basics",
+        "bullets": [
+          "The water cycle describes how water moves between oceans, air, and land while the total water volume remains constant.",
+          "Solar energy drives the entire cycle, while gravity pulls precipitation and rivers back toward the sea.",
+          "Evaporation turns liquid water into vapor, with most of it coming from the ocean surface.",
+          "Plants release water through their leaves in a process called transpiration, and together evaporation and transpiration form evapotranspiration."
+        ]
+      },
+      {
+        "heading": "Condensation, Precipitation, and Runoff",
+        "bullets": [
+          "Rising warm and moist air cools in the atmosphere and condenses into small droplets around tiny particles, forming clouds and fog.",
+          "Precipitation occurs when cloud droplets become too heavy to stay afloat, falling as rain, snow, sleet, or hail depending on air temperatures.",
+          "Surface runoff flows across the ground into streams and rivers, and steep or sealed surfaces like asphalt cause rapid runoff that can lead to floods."
+        ]
+      },
+      {
+        "heading": "Groundwater, Ice, and Human Impact",
+        "bullets": [
+          "Infiltration allows water to seep into soil and bedrock to become groundwater, which fills pores and supplies drinking water wells.",
+          "Snow and ice store water in cold regions, forming glaciers when snow accumulates and compresses over years.",
+          "Human activities such as building cities, farming, damming rivers, and polluting alter the natural water cycle."
+        ]
+      }
+    ]
+  },
+  "quiz": [
+    {
+      "question": "What provides the primary energy that drives the entire water cycle?",
+      "options": [
+        "The sun",
+        "Gravity",
+        "Wind",
+        "Ocean currents"
+      ],
+      "correct_index": 0,
+      "explanation": "The material states that the sun gives the energy that drives the whole cycle."
+    },
+    {
+      "question": "What is the process called when plants release water through their leaves?",
+      "options": [
+        "Evaporation",
+        "Condensation",
+        "Transpiration",
+        "Infiltration"
+      ],
+      "correct_index": 2,
+      "explanation": "Plants take up water through their roots and release it through their leaves in a process called transpiration."
+    },
+    {
+      "question": "What determines whether precipitation falls as rain, snow, sleet, or hail?",
+      "options": [
+        "The wind speed",
+        "The temperature in the air layers the precipitation falls through",
+        "The height of the cloud",
+        "The amount of salt in the water droplets"
+      ],
+      "correct_index": 1,
+      "explanation": "The material specifies that the form of precipitation depends on the temperature in the air layers that it falls through."
+    },
+    {
+      "question": "What happens during the process of infiltration?",
+      "options": [
+        "Water vapor turns into liquid droplets",
+        "Water is released from plant leaves",
+        "Water seeps down into the ground",
+        "Water flows rapidly over asphalt"
+      ],
+      "correct_index": 2,
+      "explanation": "Infiltration is when some of the water seeps down into the soil to become groundwater."
+    },
+    {
+      "question": "How are glaciers formed according to the material?",
+      "options": [
+        "When frozen river water piles up in deep valleys",
+        "When snow accumulates year after year and is pressed together into ice",
+        "When sea ice expands during extremely cold winters",
+        "When heavy rainfall instantly freezes on mountain peaks"
+      ],
+      "correct_index": 1,
+      "explanation": "Glaciers are formed when snow heaps up year after year and is pressed together into ice."
+    }
+  ]
+}

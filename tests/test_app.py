@@ -10,6 +10,7 @@ from streamlit.testing.v1 import AppTest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+import demo  # noqa: E402
 import ingest  # noqa: E402
 import llm  # noqa: E402
 from conftest import make_pack, pack_json  # noqa: E402
@@ -21,7 +22,10 @@ APP = str(ROOT / "app.py")
 NO_INPUT = "Upload a PDF or paste some text first."
 PRIVACY = "Your material is sent to Google Gemini for processing. Nothing is saved."
 FALLBACK = "Something went wrong. Try Generate again."
-MISSING_KEY = "No Gemini API key found. See the README section 'Get a free Gemini API key'."
+MISSING_KEY = (
+    "No Gemini API key found. See the README section 'Get a free Gemini API key', "
+    "or turn on Demo mode to see example output."
+)
 INVALID_KEY = "Gemini didn't accept the API key. Check GEMINI_API_KEY (see the README)."
 RATE_LIMITED = "Gemini's free limit was reached. Wait a minute and try again."
 MATERIAL_REJECTED = "Gemini couldn't process this material. It may be too long. Try a shorter part."
@@ -740,3 +744,218 @@ def test_failed_generate_without_change_shows_no_note(monkeypatch):
     assert not at.exception
     assert [e.value for e in at.error] == [FALLBACK]
     assert stale_notes(at) == []
+
+
+# --- Story 3.1: Demo mode ---
+
+DEMO_LABEL = "Demo mode (example output, no API key needed)"
+DEMO_BANNER = "Demo mode — example output, not generated from your material."
+DEMO_TITLE = "**The Water Cycle: An Overview**"
+DEMO_CAPTION = "202 words · medium · English"
+
+
+def count_gemini(monkeypatch):
+    """Record every _call_gemini call; each one also fails, as conftest's guard does."""
+    calls = []
+
+    def fake(prompt, settings):
+        calls.append(prompt)
+        raise AssertionError("live Gemini call in demo mode")
+
+    monkeypatch.setattr(llm, "_call_gemini", fake)
+    return calls
+
+
+def set_demo(at, on):
+    at.toggle(key="demo_mode").set_value(on).run()
+
+
+def banners(at):
+    return [w.value for w in at.warning if w.value == DEMO_BANNER]
+
+
+def demo_generated(monkeypatch):
+    calls = count_gemini(monkeypatch)
+    at = fresh_app()
+    set_demo(at, True)
+    generate(at)
+    assert not at.exception
+    return at, calls
+
+
+def test_demo_toggle_is_shown_and_off_by_default(monkeypatch):
+    monkeypatch.delenv("MOCK_MODE", raising=False)
+    at = fresh_app()
+    toggle = at.toggle(key="demo_mode")
+    assert toggle.label == DEMO_LABEL
+    assert toggle.value is False
+    assert [b.label for b in at.button] == ["Generate"]
+
+
+@pytest.mark.parametrize("value", ["true", "1", "TRUE"])
+def test_mock_mode_starts_with_demo_on(monkeypatch, value):
+    monkeypatch.setenv("MOCK_MODE", value)
+    at = fresh_app()
+    assert not at.exception
+    assert at.toggle(key="demo_mode").value is True
+    assert len(at.warning) == 0
+
+
+def test_demo_generate_without_key_or_input(monkeypatch):
+    at, calls = demo_generated(monkeypatch)
+    assert calls == []
+    assert len(at.error) == 0
+    assert banners(at) == [DEMO_BANNER]
+    assert any(m.value == DEMO_TITLE for m in at.markdown)
+    assert any(c.value == DEMO_CAPTION for c in at.caption)
+    assert at.session_state["is_demo"] is True
+    assert tuple(at.session_state["generated_with"]) == (demo.DEMO_LENGTH, demo.DEMO_LANGUAGE)
+    assert at.session_state["study_pack"] == demo.load_study_pack()
+    assert at.session_state["generation_id"] == 1
+    assert at.session_state["is_running"] is False
+    assert stale_notes(at) == []
+    # The banner comes after the divider-separated inputs and before the Results heading.
+    assert [s.value for s in at.subheader] == ["Your material", "Results"]
+    assert [t.label for t in at.tabs] == ["Upload PDF", "Paste text", "Summary", "Quiz"]
+
+
+def test_demo_ignores_input_and_other_settings(monkeypatch):
+    calls = count_gemini(monkeypatch)
+    at = fresh_app()
+    set_demo(at, True)
+    at.radio(key="length").set_value(Length.LONG).run()
+    at.radio(key="language").set_value(Language.NO).run()
+    paste_and_generate(at, "My own notes about something else")
+    assert not at.exception
+    assert calls == []
+    assert banners(at) == [DEMO_BANNER]
+    assert any(c.value == DEMO_CAPTION for c in at.caption)
+
+
+def test_demo_does_not_read_input(monkeypatch):
+    def fail(*args, **kwargs):
+        raise AssertionError("ingest called in demo mode")
+
+    monkeypatch.setattr(ingest, "read_material", fail)
+    at, calls = demo_generated(monkeypatch)
+    assert len(at.error) == 0
+    assert banners(at) == [DEMO_BANNER]
+
+
+def test_demo_quiz_check_and_try_again(monkeypatch):
+    at, calls = demo_generated(monkeypatch)
+    right = correct_answers(at)
+    answer(at, right)
+    assert not at.exception
+    assert score_lines(at) == ["You got 5 of 5 right"]
+    assert banners(at) == [DEMO_BANNER]
+    press(at, "Try again")
+    assert not at.exception
+    assert score_lines(at) == []
+    assert all(at.radio(key=k).value is None for k in quiz_keys(at))
+    assert banners(at) == [DEMO_BANNER]
+    assert calls == []
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda at: at.radio(key="length").set_value(Length.SHORT).run(),
+        lambda at: at.radio(key="language").set_value(Language.NO).run(),
+        lambda at: at.text_area(key="paste_text").input("Other notes").run(),
+        lambda at: at.session_state.__setitem__("source_tab", "Paste text") or at.run(),
+    ],
+    ids=["length", "language", "text", "tab"],
+)
+def test_input_edits_in_demo_show_no_note(monkeypatch, change):
+    at, calls = demo_generated(monkeypatch)
+    change(at)
+    assert not at.exception
+    assert stale_notes(at) == []
+    assert banners(at) == [DEMO_BANNER]
+
+
+def test_turning_demo_off_shows_note_and_keeps_results(monkeypatch):
+    at, calls = demo_generated(monkeypatch)
+    set_demo(at, False)
+    assert not at.exception
+    assert stale_notes(at) == [STALE]
+    assert banners(at) == [DEMO_BANNER]
+    # Order below the divider: banner, stale note, then the Results heading.
+    order = [
+        e.value
+        for e in at.main
+        if getattr(e, "type", None) in ("alert", "subheader", "heading")
+        or type(e).__name__ in ("Warning", "Info", "Subheader")
+    ]
+    assert order.index(DEMO_BANNER) < order.index(STALE) < order.index("Results")
+    assert any(c.value == DEMO_CAPTION for c in at.caption)
+    set_demo(at, True)
+    assert stale_notes(at) == []
+    assert calls == []
+
+
+def test_turning_demo_on_after_live_results_shows_note(monkeypatch):
+    at, calls = generated_paste(monkeypatch)
+    set_demo(at, True)
+    assert not at.exception
+    assert stale_notes(at) == [STALE]
+    assert banners(at) == []
+    assert any(c.value == "200 words · medium · English" for c in at.caption)
+    generate(at)
+    assert not at.exception
+    assert len(calls) == 1
+    assert stale_notes(at) == []
+    assert banners(at) == [DEMO_BANNER]
+    assert at.session_state["generation_id"] == 2
+
+
+def test_live_generate_after_demo_clears_banner(monkeypatch):
+    at, _ = demo_generated(monkeypatch)
+    calls = reply_with(monkeypatch, pack_json(bullet_words=(199,)))
+    set_demo(at, False)
+    paste_and_generate(at)
+    assert not at.exception
+    assert len(calls) == 1
+    assert banners(at) == []
+    assert at.session_state["is_demo"] is False
+    assert stale_notes(at) == []
+
+
+@pytest.mark.parametrize("content", ["{not json", pack_json(questions=4)], ids=["json", "schema"])
+def test_invalid_demo_file_shows_bad_response(monkeypatch, tmp_path, content):
+    path = tmp_path / "study_pack.json"
+    path.write_text(content, encoding="utf-8")
+    monkeypatch.setattr(demo, "DEMO_PATH", path)
+    at, calls = demo_generated(monkeypatch)
+    assert [e.value for e in at.error] == [BAD_RESPONSE]
+    assert at.session_state["study_pack"] is None
+    assert at.session_state["is_running"] is False
+    assert banners(at) == []
+    assert calls == []
+
+
+def test_invalid_demo_file_keeps_previous_results(monkeypatch, tmp_path):
+    at, calls = generated_paste(monkeypatch)
+    before = at.session_state["input_fingerprint"]
+    path = tmp_path / "study_pack.json"
+    path.write_text("{not json", encoding="utf-8")
+    monkeypatch.setattr(demo, "DEMO_PATH", path)
+    set_demo(at, True)
+    generate(at)
+    assert not at.exception
+    assert [e.value for e in at.error] == [BAD_RESPONSE]
+    assert at.session_state["is_demo"] is False
+    assert at.session_state["input_fingerprint"] == before
+    assert at.session_state["generation_id"] == 1
+    assert stale_notes(at) == [STALE]
+    assert len(calls) == 1
+
+
+def test_missing_key_text_mentions_demo_mode(monkeypatch):
+    calls = count_gemini(monkeypatch)
+    at = fresh_app()
+    paste_and_generate(at)
+    assert not at.exception
+    assert [e.value for e in at.error] == [MISSING_KEY]
+    assert calls == []
