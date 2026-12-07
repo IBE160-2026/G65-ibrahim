@@ -32,3 +32,4 @@
 - [ ] 2026-12-07 [story-2-1-quiz](988-2026-12-07-14-41-57-story-2-1-quiz.md) — Prompt v2 has no exceptions for proper nouns, code or formulas; revisit if a run shows forced translations
 - [ ] 2026-12-07 [story-2-1-quiz](988-2026-12-07-14-41-57-story-2-1-quiz.md) — Live-check prompt v2 on more language pairs (e.g. English material → Norsk)
 - [ ] 2026-12-07 [story-2-2-stale-note](987-2026-12-07-15-33-35-story-2-2-stale-note.md) — DESIGN.md lists stale results as st.warning; epic AC/EXPERIENCE.md (and the app) use st.info — align DESIGN.md
+- [ ] 2026-12-07 [story-3-1-demo-mode](986-2026-12-07-16-04-41-story-3-1-demo-mode.md) — Story 3.1 manual check in Edge (missing-key text, demo banner on both tabs, quiz, stale note on toggle only, no Gemini call in log)
