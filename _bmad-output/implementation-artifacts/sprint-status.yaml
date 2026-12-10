@@ -30,7 +30,7 @@
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 
 generated: 11-22-2026 16:53
-last_updated: 12-10-2026 17:47
+last_updated: 12-10-2026 18:17
 project: G65-ibrahim
 project_key: NOKEY
 tracking_system: file-system
@@ -49,7 +49,62 @@ development_status:
   epic-2-retrospective: optional
 
   epic-3: in-progress
-  3-1-try-the-app-in-demo-mode-without-an-api-key: review
-  3-2-run-the-app-on-streamlit-community-cloud: review
-  3-3-hand-in-readme-prompt-log-and-privacy-notice: review
-  epic-3-retrospective: optional
+  3-1-try-the-app-in-demo-mode-without-an-api-key: done
+  3-2-run-the-app-on-streamlit-community-cloud: done
+  3-3-hand-in-readme-prompt-log-and-privacy-notice: done
+  epic-3-retrospective: done
+action_items:
+  - id: "epic-3-retro-item-1-confirm-python-3-13-in-the-streamlit-clo"
+    epic: 3
+    action: "Confirm Python 3.13 in the Streamlit Cloud build log, record it in spec-3-2,
+      and reword issues.md line 37"
+    owner: "Abdiaziz"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-10.md"
+  - id: "epic-3-retro-item-2-test-the-cold-start-wake-up-of-the-deplo"
+    epic: 3
+    action: "Test the cold-start wake-up of the deployed app next time it is asleep"
+    owner: "Abdiaziz"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-10.md"
+  - id: "epic-3-retro-item-3-readme-precision-pass-missing-key-needs"
+    epic: 3
+    action: "README precision pass (missing-key needs material, MOCK_MODE seeds new
+      sessions, global secrets.toml, shared hosted quota, at-most-one request, softer
+      error-log privacy claim) and pin quoted UI strings in tests/test_readme.py"
+    owner: "Dev"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-10.md"
+  - id: "epic-3-retro-item-4-leave-gemini_api_key-blank-in-env-exampl"
+    epic: 3
+    action: "Leave GEMINI_API_KEY blank in .env.example and update the README placeholder
+      sentence"
+    owner: "Dev"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-10.md"
+  - id: "epic-3-retro-item-5-demo-specific-spinner-text-instead-of-re"
+    epic: 3
+    action: "Demo-specific spinner text instead of Reading your material"
+    owner: "Dev"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-10.md"
+  - id: "epic-3-retro-item-6-replace-the-vacuous-len-at-warning-0-ass"
+    epic: 3
+    action: "Replace the vacuous len(at.warning)==0 assertion with a real check for
+      the widget default-value warning"
+    owner: "Dev"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-10.md"
+  - id: "epic-3-retro-item-7-add-tests-test_requirements-py-pinning-d"
+    epic: 3
+    action: "Add tests/test_requirements.py pinning direct deps and matching installed
+      versions"
+    owner: "Dev"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-10.md"
+  - id: "epic-3-retro-item-8-mark-the-env-example-deferred-work-entry"
+    epic: 3
+    action: "Mark the .env.example deferred-work entry resolved by bbd2ce6"
+    owner: "Dev"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-10.md"
