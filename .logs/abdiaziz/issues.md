@@ -39,5 +39,5 @@
 - [x] 2026-12-07 [story-3-2-streamlit-cloud](985-2026-12-07-16-26-57-story-3-2-streamlit-cloud.md) — README must include the deployed URL https://g65studybuddy.streamlit.app (Story 3.3) (løst 2026-12-10)
 - [ ] 2026-12-10 [story-3-2-streamlit-cloud](985-2026-12-07-16-26-57-story-3-2-streamlit-cloud.md) — Confirm Python 3.13 in the Streamlit Cloud build log
 - [ ] 2026-12-10 [story-3-2-streamlit-cloud](985-2026-12-07-16-26-57-story-3-2-streamlit-cloud.md) — Cold-start wake-up of the deployed app not yet tested
-- [ ] 2026-12-10 [story-3-3-readme](984-2026-12-10-17-49-19-story-3-3-readme.md) — Check the rendered README on GitHub after the push (links, anchors, headings)
+- [x] 2026-12-10 [story-3-3-readme](984-2026-12-10-17-49-19-story-3-3-readme.md) — Check the rendered README on GitHub after the push (links, anchors, headings) (løst 2026-12-10)
 - [ ] 2026-12-10 [story-3-3-readme](984-2026-12-10-17-49-19-story-3-3-readme.md) — Remove the stale "(used from Story 1.3/3.1)" remarks in .env.example comments
