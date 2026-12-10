@@ -41,3 +41,9 @@
 - [ ] 2026-12-10 [story-3-2-streamlit-cloud](985-2026-12-07-16-26-57-story-3-2-streamlit-cloud.md) — Cold-start wake-up of the deployed app not yet tested
 - [x] 2026-12-10 [story-3-3-readme](984-2026-12-10-17-49-19-story-3-3-readme.md) — Check the rendered README on GitHub after the push (links, anchors, headings) (løst 2026-12-10)
 - [x] 2026-12-10 [story-3-3-readme](984-2026-12-10-17-49-19-story-3-3-readme.md) — Remove the stale "(used from Story 1.3/3.1)" remarks in .env.example comments (løst 2026-12-10)
+- [ ] 2026-12-10 [epic-3-retro](983-2026-12-10-18-17-31-epic-3-retro.md) — Retro A3: README precision pass (missing-key needs material, MOCK_MODE new-session only, global secrets.toml, shared hosted quota, at-most-one request, softer error-log privacy) + pin quoted UI strings in tests/test_readme.py
+- [ ] 2026-12-10 [epic-3-retro](983-2026-12-10-18-17-31-epic-3-retro.md) — Retro A4: blank GEMINI_API_KEY= in .env.example and update the README placeholder sentence
+- [ ] 2026-12-10 [epic-3-retro](983-2026-12-10-18-17-31-epic-3-retro.md) — Retro A5: Demo-specific spinner text instead of 'Reading your material…'
+- [ ] 2026-12-10 [epic-3-retro](983-2026-12-10-18-17-31-epic-3-retro.md) — Retro A6: replace vacuous len(at.warning)==0 in test_mock_mode_starts_with_demo_on
+- [ ] 2026-12-10 [epic-3-retro](983-2026-12-10-18-17-31-epic-3-retro.md) — Retro A7: add tests/test_requirements.py (pins match installed versions)
+- [ ] 2026-12-10 [epic-3-retro](983-2026-12-10-18-17-31-epic-3-retro.md) — Retro A8: mark the .env.example deferred-work entry resolved by bbd2ce6
