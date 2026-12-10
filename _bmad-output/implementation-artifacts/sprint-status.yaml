@@ -30,7 +30,7 @@
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 
 generated: 11-22-2026 16:53
-last_updated: 12-10-2026 18:17
+last_updated: 12-10-2026 18:34
 project: G65-ibrahim
 project_key: NOKEY
 tracking_system: file-system
@@ -73,14 +73,14 @@ action_items:
       sessions, global secrets.toml, shared hosted quota, at-most-one request, softer
       error-log privacy claim) and pin quoted UI strings in tests/test_readme.py"
     owner: "Dev"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-10.md"
   - id: "epic-3-retro-item-4-leave-gemini_api_key-blank-in-env-exampl"
     epic: 3
     action: "Leave GEMINI_API_KEY blank in .env.example and update the README placeholder
       sentence"
     owner: "Dev"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-10.md"
   - id: "epic-3-retro-item-5-demo-specific-spinner-text-instead-of-re"
     epic: 3
