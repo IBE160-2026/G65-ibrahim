@@ -6,7 +6,7 @@
 - [x] 2026-11-15 [ux-design-spines](999-2026-11-15-16-17-28-ux-design-spines.md) — Settle mock-mode trigger: `MOCK_MODE` env var (PRD feedback) vs. in-app toggle (UX) (løst 2026-11-15: both — toggle, on at start with MOCK_MODE=true)
 - [x] 2026-11-15 [ux-design-spines](999-2026-11-15-16-17-28-ux-design-spines.md) — Add UX states for summary outside the word range (±10 %) and for over-long pasted text (PRD feedback 4.1/4.5) (løst 2026-11-22, f43237a: word-range note added; pasted-text cap carried forward as a new item)
 - [x] 2026-11-15 [ux-design-spines](999-2026-11-15-16-17-28-ux-design-spines.md) — Clarify the role of `architecture/technology.md` (another project's Next.js/FastAPI stack) vs. Streamlit (løst 2026-11-15: not used; stack stays Streamlit + Gemini)
-- [ ] 2026-11-16 [architecture-spine](998-2026-11-16-15-56-05-architecture-spine.md) — README: disclose that free-tier Gemini input is used to improve Google products — now an acceptance criterion in Story 3.3
+- [x] 2026-11-16 [architecture-spine](998-2026-11-16-15-56-05-architecture-spine.md) — README: disclose that free-tier Gemini input is used to improve Google products — now an acceptance criterion in Story 3.3 (løst 2026-12-10)
 - [x] 2026-11-16 [epics-and-stories](997-2026-11-16-16-54-29-epics-and-stories.md) — Story 1.2: confirm active-tab detection with `st.tabs(key=..., on_change=...)` works on streamlit 1.67.0 (løst 2026-11-16: confirmed by version-currency review)
 - [x] 2026-11-16 [architecture-validation](996-2026-11-16-17-35-46-architecture-validation.md) — Update the spine for validation findings C1, H1–H4 and M1–M8, then align epics.md stories (before Sprint Planning) (løst 2026-11-16, 751af2f)
 - [x] 2026-11-16 [architecture-validation](996-2026-11-16-17-35-46-architecture-validation.md) — Replace deprecated use_container_width with width="stretch" in DESIGN.md and Story 1.2 (løst 2026-11-16, 751af2f)
@@ -33,9 +33,11 @@
 - [ ] 2026-12-07 [story-2-1-quiz](988-2026-12-07-14-41-57-story-2-1-quiz.md) — Live-check prompt v2 on more language pairs (e.g. English material → Norsk)
 - [ ] 2026-12-07 [story-2-2-stale-note](987-2026-12-07-15-33-35-story-2-2-stale-note.md) — DESIGN.md lists stale results as st.warning; epic AC/EXPERIENCE.md (and the app) use st.info — align DESIGN.md
 - [x] 2026-12-07 [story-3-1-demo-mode](986-2026-12-07-16-04-41-story-3-1-demo-mode.md) — Story 3.1 manual check in Edge (missing-key text, demo banner on both tabs, quiz, stale note on toggle only, no Gemini call in log) (løst 2026-12-07)
-- [ ] 2026-12-07 [story-3-1-demo-mode](986-2026-12-07-16-04-41-story-3-1-demo-mode.md) — README must describe Demo mode and MOCK_MODE (Story 3.3)
+- [x] 2026-12-07 [story-3-1-demo-mode](986-2026-12-07-16-04-41-story-3-1-demo-mode.md) — README must describe Demo mode and MOCK_MODE (Story 3.3) (løst 2026-12-10)
 - [x] 2026-12-07 [story-3-2-streamlit-cloud](985-2026-12-07-16-26-57-story-3-2-streamlit-cloud.md) — Deploy on Streamlit Community Cloud (Python 3.13, GEMINI_API_KEY in Secrets, no MOCK_MODE, subdomain g65-ai-study-buddy) and confirm Python 3.13 in the build log (løst 2026-12-10)
 - [x] 2026-12-07 [story-3-2-streamlit-cloud](985-2026-12-07-16-26-57-story-3-2-streamlit-cloud.md) — Post-deploy Edge checks on the public URL (live generate, Demo, scanned PDF, cold start) and record the URL in the Story 3.2 spec (løst 2026-12-10)
-- [ ] 2026-12-07 [story-3-2-streamlit-cloud](985-2026-12-07-16-26-57-story-3-2-streamlit-cloud.md) — README must include the deployed URL https://g65studybuddy.streamlit.app (Story 3.3)
+- [x] 2026-12-07 [story-3-2-streamlit-cloud](985-2026-12-07-16-26-57-story-3-2-streamlit-cloud.md) — README must include the deployed URL https://g65studybuddy.streamlit.app (Story 3.3) (løst 2026-12-10)
 - [ ] 2026-12-10 [story-3-2-streamlit-cloud](985-2026-12-07-16-26-57-story-3-2-streamlit-cloud.md) — Confirm Python 3.13 in the Streamlit Cloud build log
 - [ ] 2026-12-10 [story-3-2-streamlit-cloud](985-2026-12-07-16-26-57-story-3-2-streamlit-cloud.md) — Cold-start wake-up of the deployed app not yet tested
+- [ ] 2026-12-10 [story-3-3-readme](984-2026-12-10-17-49-19-story-3-3-readme.md) — Check the rendered README on GitHub after the push (links, anchors, headings)
+- [ ] 2026-12-10 [story-3-3-readme](984-2026-12-10-17-49-19-story-3-3-readme.md) — Remove the stale "(used from Story 1.3/3.1)" remarks in .env.example comments
