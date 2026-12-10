@@ -58,7 +58,7 @@ You only need a key to generate from your own material. To just try the app, ski
 
 Put the key in **one** of these places (both are gitignored):
 
-- **`.env`** (recommended for local runs): copy the template and replace the placeholder.
+- **`.env`** (recommended for local runs): copy the template and add your key.
 
   ```powershell
   Copy-Item .env.example .env
@@ -66,9 +66,8 @@ Put the key in **one** of these places (both are gitignored):
 
   macOS/Linux: `cp .env.example .env`
 
-  Then edit `.env` so the line reads `GEMINI_API_KEY=<your key>`. Replace the placeholder
-  `your-gemini-api-key-here`: if it is left in, the app says "Gemini didn't accept the API key" instead
-  of the missing-key message.
+  Then edit `.env` so the line `GEMINI_API_KEY=` reads `GEMINI_API_KEY=<your key>`. While it is left
+  empty, the app treats the key as missing and shows the missing-key message.
 
 - **`.streamlit/secrets.toml`**: a fresh clone has no `.streamlit` folder, so create it first
   (`New-Item -ItemType Directory .streamlit`; macOS/Linux: `mkdir .streamlit`), then create the file with
@@ -81,7 +80,10 @@ Put the key in **one** of these places (both are gitignored):
 
 A `GEMINI_API_KEY` environment variable also works. If a setting is in more than one place, the order is
 `secrets.toml` first, then environment variables already set in your terminal, then `.env`. So a leftover
-`$env:GEMINI_API_KEY` or `$env:MOCK_MODE` beats `.env`.
+`$env:GEMINI_API_KEY` or `$env:MOCK_MODE` beats `.env`. A blank value counts as not set, so the next
+place is used. Streamlit reads `.streamlit/secrets.toml` in the folder you start the app from (start it
+from the repo root), and also a global `~/.streamlit/secrets.toml` in your home folder; a key in either
+counts as `secrets.toml`.
 
 ### Run the app
 
@@ -91,7 +93,8 @@ streamlit run app.py
 
 (Without an activated venv: `.venv\Scripts\python -m streamlit run app.py`.) The app opens at
 <http://localhost:8501>. If Streamlit asks for an email address on its very first run, just press
-Enter. Stop the app with Ctrl+C, and restart it after changing `.env` or `secrets.toml`.
+Enter. Stop the app with Ctrl+C. After changing `.env` or `secrets.toml`, restart the app and reload the
+browser tab (`.env` is read once when the app starts).
 
 To try it live, upload `test_data/norwegian_lecture.pdf`, choose **Medium** and **English**, and press
 **Generate**. `test_data/` also has `english_lecture.pdf`, `mixed_language_notes.txt` (paste its text)
@@ -114,9 +117,12 @@ $env:MOCK_MODE = "true"; streamlit run app.py
 macOS/Linux: `MOCK_MODE=true streamlit run app.py`
 
 In PowerShell the variable stays set for that terminal; run `Remove-Item Env:MOCK_MODE` to clear it.
+Only `true` or `1` (any case) turn it on. `MOCK_MODE` sets the toggle's starting position when a browser
+session starts, so after changing it, restart the app and reload the tab (or open a new one).
 
-If you press Generate with no key and Demo mode off, the app says "No Gemini API key found" and points
-to the section above.
+If you press Generate on some material (an uploaded PDF or pasted text) with no key and Demo mode off,
+the app says "No Gemini API key found" and points to the section above. With no material it first says
+"Upload a PDF or paste some text first."
 
 ## Tests
 
@@ -140,7 +146,9 @@ The tests never call Gemini: live calls are blocked in `tests/conftest.py`, and 
   and set it in `.env` or `secrets.toml`, for example `GEMINI_MODEL=<new model name>`. No code change
   is needed.
 - **"Gemini's free limit was reached" or "Couldn't reach Gemini".** The free tier has rate limits and is
-  sometimes overloaded. Wait a minute and press Generate again.
+  sometimes overloaded. Wait a minute and press Generate again. On the hosted app all visitors share one
+  free quota, so if the limit message keeps coming back, use Demo mode or run the app locally with your
+  own key.
 - **"This PDF has no readable text".** The PDF is scanned (images only). Use a text-based PDF or paste
   the text instead.
 
@@ -149,7 +157,8 @@ The tests never call Gemini: live calls are blocked in `tests/conftest.py`, and 
 - The material you upload or paste is **sent to Google Gemini** for processing.
 - The app **stores nothing**: no database, no saved files, no logging service. Results are kept only in
   your Streamlit session and are gone when you close the tab. Errors are printed to the server console
-  (error type and a short reason, written to keep your material's text out).
+  as the error type and a short reason. The app tries to keep your material's text out of these lines,
+  but it can't guarantee that every library's error message is free of it.
 - On the **free tier, Google uses submitted content to improve its products** (see the
   [Gemini API terms](https://ai.google.dev/gemini-api/terms)). Don't submit material you are not allowed
   to share, or personal data.
@@ -161,8 +170,10 @@ processing. Nothing is saved."
 
 ## How the app uses AI
 
-- Each press of **Generate** makes **one structured `generate_content` request** to Gemini via the
-  `google-genai` SDK. The request contains a system instruction and a user prompt built from the
+- Each live **Generate** (Demo mode off, a key set, readable material) makes **at most one structured
+  `generate_content` request** to Gemini via the `google-genai` SDK. The app adds no retries and sets no
+  SDK retry options; if the call fails, you press Generate again. Demo mode, a missing key or an input
+  error make no request. The request contains a system instruction and a user prompt built from the
   templates in `prompts/`, filled with your material, the word range and the output language.
 - The reply is constrained to a JSON schema (`response_schema=StudyPack`) and validated with Pydantic as
   a **`StudyPack`**: a summary (title, headed sections of bullets) and a 5-question quiz with 4 options,
