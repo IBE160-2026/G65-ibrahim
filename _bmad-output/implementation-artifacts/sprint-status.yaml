@@ -50,6 +50,6 @@ development_status:
 
   epic-3: in-progress
   3-1-try-the-app-in-demo-mode-without-an-api-key: review
-  3-2-run-the-app-on-streamlit-community-cloud: in-progress
+  3-2-run-the-app-on-streamlit-community-cloud: review
   3-3-hand-in-readme-prompt-log-and-privacy-notice: backlog
   epic-3-retrospective: optional
