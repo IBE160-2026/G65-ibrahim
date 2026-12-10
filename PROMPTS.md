@@ -4,7 +4,9 @@ Every change to the files in `prompts/` gets an entry here, saying what changed 
 The JSON shape of the reply is never written into the prompt. It is passed to Gemini only through
 `response_schema=StudyPack` in `llm.py`.
 
-## Version 1 (2026-11-28)
+## Version 1 (2026-12-06, commit `2146632`)
+
+*Date corrected on 2026-12-10 to the first-commit date. The earlier heading said 2026-11-28, the planning date.*
 
 **Files:** `prompts/system.txt`, `prompts/user.txt`
 
@@ -28,7 +30,7 @@ The JSON shape of the reply is never written into the prompt. It is passed to Ge
   from content. The word range counts headings and bullets because that is what
   `helpers.word_count` counts.
 
-## Version 2 (2026-12-07)
+## Version 2 (2026-12-07, commit `cd501da`)
 
 **Files:** `prompts/user.txt`
 

@@ -30,7 +30,7 @@
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 
 generated: 11-22-2026 16:53
-last_updated: 12-07-2026 16:24
+last_updated: 12-10-2026 17:47
 project: G65-ibrahim
 project_key: NOKEY
 tracking_system: file-system
@@ -51,5 +51,5 @@ development_status:
   epic-3: in-progress
   3-1-try-the-app-in-demo-mode-without-an-api-key: review
   3-2-run-the-app-on-streamlit-community-cloud: review
-  3-3-hand-in-readme-prompt-log-and-privacy-notice: backlog
+  3-3-hand-in-readme-prompt-log-and-privacy-notice: review
   epic-3-retrospective: optional
